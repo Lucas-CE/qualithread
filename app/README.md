@@ -18,6 +18,8 @@ npm run inspect -- path/to/project.qdpx   # import report in the console
 
 In development there are buttons to open the test files in `test-fixtures/` and `../fixtures-externos/`.
 
+Every push to `main` that changes `app/` is published at https://analisis-cualitativo-seven.vercel.app.
+
 ## Interface language
 
 The interface is in English, with a switch to Spanish at the top (saved in this browser; it reloads the page).
