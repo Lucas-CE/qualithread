@@ -96,6 +96,11 @@
   font-size: 0.8rem;
   color: var(--muted);
 }
+.qcard-ref {
+  color: var(--text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .qcard-source {
   display: inline-flex;
   align-items: center;

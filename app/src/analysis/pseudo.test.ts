@@ -45,4 +45,10 @@ describe('pseudonymize texts', () => {
     for (const no of ['Monday', 'March', 'English', 'When', 'Then', 'Mr', 'Dr']) expect(terms).not.toContain(no)
     expect(pseudonymize('Sean O\'Brien and Sean O’Brien', [{ term: 'Sean O’Brien', by: '[Person 1]' }])).toBe('[Person 1] and [Person 1]')
   })
+
+  it('suggests who speaks by name, not the role, and does not join two lines', () => {
+    const s = makeTextSource({}, 'E1', 'Interview with Rosa\nInterviewer: And then?\nRosa: I rested on Sundays.\nInterviewer: Who helped?\nCarmen: My sister did.')
+    const p = applyOps(newProject('x'), cmdAddSources([s])!.do)
+    expect(nameCandidates(p).map((c) => c.term).sort()).toEqual(['Carmen', 'Rosa'])
+  })
 })

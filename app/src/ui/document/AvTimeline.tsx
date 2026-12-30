@@ -415,16 +415,17 @@ export function AvTimeline({
           </span>
         )}
       </div>
-      {done && focused === 'pending' && (
-        <p className="av-keys muted small" aria-hidden>
+      {/* It keeps its place without the focus: if the text below moved on mouse down, the selection would be lost. */}
+      {done && (
+        <p className={`av-keys muted small${focused === 'pending' ? '' : ' idle'}`} aria-hidden>
           <kbd>←</kbd>
           <kbd>→</kbd> {tr('move', 'mueven')} {EDGE_LABEL[pendingEdge]} · <kbd>⇧</kbd> {tr('by 1 s', 'de a 1 s')} · <kbd>[</kbd>
           <kbd>]</kbd> {tr('start or end', 'inicio o fin')} · <kbd>⌥</kbd> {tr('+ arrows: the end', '+ flechas: el fin')} · <kbd>Enter</kbd>{' '}
           {tr('code', 'codificar')} · <kbd>Esc</kbd> {pendingEdge !== 'move' ? tr('whole segment', 'tramo entero') : tr('discard', 'descartar')}
         </p>
       )}
-      {active && focused === 'active' && (
-        <p className="av-keys muted small" aria-hidden>
+      {active && !pending && (
+        <p className={`av-keys muted small${focused === 'active' ? '' : ' idle'}`} aria-hidden>
           <kbd>←</kbd>
           <kbd>→</kbd> {tr('move', 'mueven')} {EDGE_LABEL[edge]} · <kbd>⇧</kbd> {tr('by 1 s', 'de a 1 s')} · <kbd>[</kbd>
           <kbd>]</kbd> {tr('start or end', 'inicio o fin')}

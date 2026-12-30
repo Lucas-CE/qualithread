@@ -73,11 +73,13 @@ export function findHits(p: Project, q: AutoQuery): Hit[] {
     if (!src?.text || (only && !only.has(id))) continue
     const text = src.text
     const folded = foldAligned(text)
+    // Same length as `text`, so the positions are good for both.
+    const flowing = src.kind === 'pdf' ? joinPrintedLines(text) : text
     let last: Hit | undefined
     for (const m of folded.matchAll(re)) {
       const ms = m.index
       const me = ms + m[0].length
-      const [s, e] = unitAround(text, ms, me, q.unit)
+      const [s, e] = unitAround(flowing, ms, me, q.unit)
       // Several matches in the same passage (or in passages that touch) are a single passage.
       if (last && s <= last.end) {
         last.end = Math.max(last.end, e)
@@ -116,6 +118,24 @@ export function searchTexts(p: Project, query: string, max: number): { sourceId:
       if (out.length === max) return out
     }
   }
+  return out
+}
+
+/**
+ * The text of a PDF has a line break at the end of each printed line. Here the breaks in the middle of a paragraph
+ * become spaces (same length, so positions match): a line about as long as the others goes on in the next one; a
+ * short one is a heading or the end of its paragraph.
+ */
+export function joinPrintedLines(text: string): string {
+  const lines = text.split('\n')
+  const sizes = lines.map((l) => l.trimEnd().length).filter((n) => n > 20).sort((a, b) => a - b)
+  const usual = sizes[Math.floor(sizes.length / 2)] ?? 0
+  let out = ''
+  lines.forEach((line, i) => {
+    const next = lines[i + 1]
+    out += line
+    if (next !== undefined) out += usual && next.trim() && line.trimEnd().length >= usual * 0.75 ? ' ' : '\n'
+  })
   return out
 }
 

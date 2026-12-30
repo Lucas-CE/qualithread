@@ -3,6 +3,7 @@
 
 import { ArrowUpRight, ChevronsDownUp, ChevronsUpDown, FileText } from 'lucide-react'
 import { memo, useState, type ReactNode } from 'react'
+import { quoteRefs } from '../analysis/quoteRefs.ts'
 import type { Anchor, Project, Selection } from '../qdpx/model.ts'
 import { codeColor, codesOf, formatMs } from './helpers.ts'
 import { MemoChips } from './MemoChips.tsx'
@@ -34,6 +35,7 @@ export const QuoteInContext = memo(function QuoteInContext({
   const [expanded, setExpanded] = useState(false)
   const src = p.sources[sel.sourceId]
   const a = sel.anchor
+  const ref = quoteRefs(p)(sel)
   const codes = codesOf(p, sel)
   const others = codes.filter((c) => c.id !== highlightCode)
   const tint = p.codes[highlightCode ?? ''] ?? codes[0]
@@ -97,6 +99,11 @@ export const QuoteInContext = memo(function QuoteInContext({
       {sel.description && <p className="qcard-comment">{sel.description}</p>}
       <MemoChips p={p} ids={sel.noteIds} go={go} />
       <footer className="qcard-meta">
+        {ref && (
+          <span className="qcard-ref" title={tr(`Quote ${ref}. The number never changes: use it to cite the quote`, `Cita ${ref}. El número no cambia: sirve para citarla`)}>
+            {ref}
+          </span>
+        )}
         {showSource && (
           <span className="qcard-source" title={src?.name}>
             <FileText size={13} />

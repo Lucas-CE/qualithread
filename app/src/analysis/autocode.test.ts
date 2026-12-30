@@ -4,7 +4,7 @@ import { cmdAddSources, cmdAutoCode, cmdCreateCode, cmdCreateTextQuotation, make
 import { applyOps } from '../store/ops.ts'
 import { loadProject, saveProject } from '../store/persist.ts'
 import { nodeDb, run, snapshot, undo } from '../store/testkit.ts'
-import { alreadyCoded, findHits, foldAligned, parseTerms, searchTexts, unitAround } from './autocode.ts'
+import { alreadyCoded, findHits, foldAligned, joinPrintedLines, parseTerms, searchTexts, unitAround } from './autocode.ts'
 import { isEnglish, STOPWORDS, STOPWORDS_EN, wordFrequencies } from './words.ts'
 
 const A = `P: ¿Cómo describiría su semana?
@@ -26,6 +26,26 @@ async function setup() {
 }
 const reload = async (db: ReturnType<typeof nodeDb>) => (await loadProject(db)).project
 const textOf = (p: ReturnType<typeof newProject>, h: { sourceId: string; start: number; end: number }) => p.sources[h.sourceId].text!.slice(h.start, h.end)
+
+describe('text of a PDF', () => {
+  const pdf = `Report
+We were tired of the long hours and the messages kept
+coming at night. Paying for the nursery took half of
+my salary.
+My boss said that family comes first and she meant it,
+which helped.`
+  const at = (term: string, unit: 'oracion' | 'parrafo') => {
+    const i = pdf.indexOf(term)
+    const [s, e] = unitAround(joinPrintedLines(pdf), i, i + term.length, unit)
+    return pdf.slice(s, e).replace(/\n/g, ' ')
+  }
+  it('a sentence or a paragraph is not cut at the end of the printed line', () => {
+    expect(joinPrintedLines(pdf)).toHaveLength(pdf.length)
+    expect(at('nursery', 'oracion')).toBe('Paying for the nursery took half of my salary.')
+    expect(at('messages', 'oracion')).toBe('We were tired of the long hours and the messages kept coming at night.')
+    expect(at('family', 'parrafo')).toBe('My boss said that family comes first and she meant it, which helped.')
+  })
+})
 
 describe('auto-coding', () => {
   it('the search box finds text that is not coded, without accents and at most twice per document', async () => {

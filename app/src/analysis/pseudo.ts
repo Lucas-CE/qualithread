@@ -60,15 +60,21 @@ const FUNCTION_WORDS = new Set([
 const NOT_NAMES = new Set([
   ...['yo', 'usted', 'ustedes', 'dios', 'ok', 'tv', 'p', 'r', 'e', 'i'],
   ...'god mom dad monday tuesday wednesday thursday friday saturday sunday january february march july september october november december christmas easter english spanish'.split(' '),
+  ...'mondays tuesdays wednesdays thursdays fridays saturdays sundays'.split(' '),
+  // Who speaks, when the transcript gives the role and not the name.
+  ...'entrevista entrevistador entrevistadora entrevistado entrevistada moderador moderadora participante pregunta respuesta investigador investigadora hablante nota'.split(' '),
+  ...'interview interviewer interviewee moderator participant question answer researcher speaker respondent note'.split(' '),
 ])
 /** "Mr. ", "Dr. ", "St. ": that period does not end a sentence. */
 const TITLE = /(?<!\p{L})(?:mr|mrs|ms|dr|prof|st)\.\s+$/iu
+/** The name of who speaks, at the start of a line: "Rosa: …". */
+const SPEAKER = /^\s*[:：]/
 /** Also "McDonald", "O'Brien" and "University of Chile". */
-const CAP = /(?<![\p{L}\p{N}])(?:O['’]|Ma?c)?\p{Lu}\p{Ll}+(?:\s+(?:(?:de|del|de la|de los|las|los|la|of|of the)\s+)?(?:O['’]|Ma?c)?\p{Lu}\p{Ll}+)*/gu
+const CAP = /(?<![\p{L}\p{N}])(?:O['’]|Ma?c)?\p{Lu}\p{Ll}+(?:[^\S\n]+(?:(?:de|del|de la|de los|las|los|la|of|of the)[^\S\n]+)?(?:O['’]|Ma?c)?\p{Lu}\p{Ll}+)*/gu
 
 /**
  * Possible names: words (or runs like "Ana María", "San Bernardo") that are capitalized, are not at the start of a
- * sentence and almost never appear in lowercase. It is an aid: the researcher decides.
+ * sentence (unless they say who speaks, as in "Rosa: …") and almost never appear in lowercase. It is an aid: the researcher decides.
  */
 export function nameCandidates(p: Project): Candidate[] {
   const texts: { sourceId: string; text: string; title?: boolean }[] = []
@@ -90,7 +96,8 @@ export function nameCandidates(p: Project): Candidate[] {
       if (!words.length || (words.length === 1 && FUNCTION_WORDS.has(words[0].toLowerCase()))) continue
       const before = text.slice(Math.max(0, m.index - 4), m.index).replace(/["'«“¿¡(\s]+$/, '')
       const atStart = !lead && !TITLE.test(text.slice(Math.max(0, m.index - 8), m.index)) && (title ? m.index === 0 : before === '' || /[.!?:;\n—–-]$/.test(before))
-      if (atStart) continue
+      const speaks = !title && SPEAKER.test(text.slice(m.index + m[0].length, m.index + m[0].length + 3)) && /(^|\n)\s*$/.test(text.slice(Math.max(0, m.index - 4), m.index))
+      if (atStart && !speaks) continue
       const term = words.join(' ')
       if (NOT_NAMES.has(term.toLowerCase())) continue
       const e = mid.get(term) ?? { count: 0, docs: new Set<string>() }

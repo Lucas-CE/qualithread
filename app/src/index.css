@@ -4923,3 +4923,7 @@ table.equiv-table {
   margin: 4px 0 0;
   color: var(--warn-text, var(--text-2));
 }
+
+.av-keys.idle {
+  visibility: hidden;
+}

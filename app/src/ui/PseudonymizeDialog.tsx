@@ -2,7 +2,7 @@
 // (without touching this one) or apply it right here (with undo). Meant for sharing data or submitting it to an ethics committee.
 
 import { Plus, ShieldCheck, X } from 'lucide-react'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { nameCandidates } from '../analysis/pseudo.ts'
 import { exportQdpx, verifyExport } from '../qdpx/export.ts'
 import type { Archive, Project } from '../qdpx/model.ts'
@@ -82,9 +82,16 @@ export function PseudonymizeDialog({
     }
   }
 
+  // On the window: when the download starts, its button is disabled and the dialog loses the focus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   const on = rows.filter((r) => r.on).length
   return (
-    <div className="palette-backdrop" onMouseDown={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <div className="palette-backdrop" onMouseDown={onClose}>
       <div className="palette pseudo" role="dialog" aria-label={tr('Pseudonymize', 'Seudonimizar')} onMouseDown={(e) => e.stopPropagation()}>
         <header className="pseudo-head">
           <ShieldCheck size={18} />

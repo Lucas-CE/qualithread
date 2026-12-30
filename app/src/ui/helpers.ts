@@ -47,6 +47,12 @@ export function selectionsByCode(p: Project): Map<string, Selection[]> {
   return map
 }
 
+/** By document, in project order, and in reading order within each one (not in the order they were coded). */
+export function inProjectOrder(p: Project, sels: Selection[]): Selection[] {
+  const at = new Map(p.sourceOrder.map((id, i) => [id, i]))
+  return inReadingOrder(sels).sort((a, b) => (at.get(a.sourceId) ?? 0) - (at.get(b.sourceId) ?? 0))
+}
+
 /** Quotes of a code and of all its subcodes. */
 export function selectionsUnder(p: Project, byCode: Map<string, Selection[]>, codeId: string): Selection[] {
   const out = new Set<Selection>()

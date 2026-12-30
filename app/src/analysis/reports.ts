@@ -5,6 +5,7 @@ import { locale, tr } from '../i18n.ts'
 import type { Project, Selection } from '../qdpx/model.ts'
 import { coderName, coderOf, SIN_AUTOR } from './agreement.ts'
 import type { Block, Cell, Sheet } from './office.ts'
+import { quoteRefs } from './quoteRefs.ts'
 import { codebook, codeIdsOf, formatValue, fullPath, quoteText, quoteWhere, type CodeTable, type CoMatrix } from './query.ts'
 
 const n = (x: number, one: string, many: string) => `${x.toLocaleString(locale)} ${x === 1 ? one : many}`
@@ -95,8 +96,12 @@ export function quotesSheet(p: Project, quotes: Selection[], name = tr('Quotes',
   const vars = variableColumns(p)
   // With someone named in the project, the author always goes in the spreadsheet (you can filter by it).
   const authors = Object.keys(p.users).length > 0
+  const ref = quoteRefs(p)
+  // The number shown on screen (3:12), to find the quote again; projects without numbers go without the column.
+  const numbered = quotes.some((q) => ref(q))
   const rows: Cell[][] = [
     [
+      ...(numbered ? [tr('No.', 'N.º')] : []),
       tr('Document', 'Documento'),
       tr('Location', 'Ubicación'),
       tr('Quote', 'Cita'),
@@ -109,6 +114,7 @@ export function quotesSheet(p: Project, quotes: Selection[], name = tr('Quotes',
   for (const q of quotes) {
     const src = p.sources[q.sourceId]
     rows.push([
+      ...(numbered ? [ref(q)] : []),
       src?.name ?? '',
       quoteWhere(q.anchor, p.sources[q.sourceId]?.text),
       quoteText(p, q),
@@ -120,10 +126,12 @@ export function quotesSheet(p: Project, quotes: Selection[], name = tr('Quotes',
       ...vars.map((v) => formatValue(src?.variableValues.find((x) => x.variableId === v.id)?.value)),
     ])
   }
-  return { name, rows, widths: [24, 14, 80, 36, 40, ...(authors ? [18, 24] : []), ...vars.map(() => 14)] }
+  return { name, rows, widths: [...(numbered ? [8] : []), 24, 14, 80, 36, 40, ...(authors ? [18, 24] : []), ...vars.map(() => 14)] }
 }
 
-function quoteBlocks(p: Project, q: Selection, skipCode?: string): Block[] {
+const quoteWord = (ref: string) => (ref ? `${tr('Quote', 'Cita')} ${ref}` : '')
+
+function quoteBlocks(p: Project, q: Selection, ref: string, skipCode?: string): Block[] {
   const src = p.sources[q.sourceId]
   const others = codeIdsOf(p, q)
     .filter((id) => id !== skipCode)
@@ -131,7 +139,7 @@ function quoteBlocks(p: Project, q: Selection, skipCode?: string): Block[] {
   const out: Block[] = [
     {
       t: 'meta',
-      text: [src?.name ?? tr('Document', 'Documento'), quoteWhere(q.anchor, p.sources[q.sourceId]?.text), showAuthors(p) ? authorNote(p, q, skipCode) : '', others.length ? `${tr('also', 'también')}: ${others.join(', ')}` : '']
+      text: [quoteWord(ref), src?.name ?? tr('Document', 'Documento'), quoteWhere(q.anchor, p.sources[q.sourceId]?.text), showAuthors(p) ? authorNote(p, q, skipCode) : '', others.length ? `${tr('also', 'también')}: ${others.join(', ')}` : '']
         .filter(Boolean)
         .join(' · '),
     },
@@ -144,6 +152,7 @@ function quoteBlocks(p: Project, q: Selection, skipCode?: string): Block[] {
 /** Quotes grouped by code, in tree order. A quote with two codes appears under both. */
 export function quotesByCodeDoc(p: Project, codeIds: string[], quotes: Selection[], subtitle?: string): Block[] {
   const allowed = new Set(quotes)
+  const ref = quoteRefs(p)
   const out: Block[] = [
     { t: 'title', text: `${tr('Quotes by code', 'Citas por código')} — ${p.name}` },
     { t: 'meta', text: [subtitle, generated()].filter(Boolean).join(' · ') },
@@ -155,7 +164,7 @@ export function quotesByCodeDoc(p: Project, codeIds: string[], quotes: Selection
     out.push({ t: 'h1', text: fullPath(p, code) })
     out.push({ t: 'meta', text: `${nQuotes(list.length)} ${tr('in', 'en')} ${nDocuments(new Set(list.map((q) => q.sourceId)).size)}` })
     if (code.description) out.push({ t: 'p', text: code.description })
-    for (const q of list) out.push(...quoteBlocks(p, q, id))
+    for (const q of list) out.push(...quoteBlocks(p, q, ref(q), id))
   }
   return out
 }
@@ -166,6 +175,7 @@ export function quotesDoc(p: Project, quotes: Selection[], subtitle?: string): B
     { t: 'title', text: `${tr('Quotes', 'Citas')} — ${p.name}` },
     { t: 'meta', text: [subtitle, nQuotes(quotes.length), generated()].filter(Boolean).join(' · ') },
   ]
+  const ref = quoteRefs(p)
   let last = ''
   for (const q of quotes) {
     if (q.sourceId !== last) {
@@ -173,7 +183,7 @@ export function quotesDoc(p: Project, quotes: Selection[], subtitle?: string): B
       last = q.sourceId
     }
     const codes = codeIdsOf(p, q).map((id) => p.codes[id].name)
-    out.push({ t: 'meta', text: [quoteWhere(q.anchor, p.sources[q.sourceId]?.text), codes.length ? codes.join(', ') : tr('no code', 'sin código'), showAuthors(p) ? authorNote(p, q) : ''].filter(Boolean).join(' · ') })
+    out.push({ t: 'meta', text: [quoteWord(ref(q)), quoteWhere(q.anchor, p.sources[q.sourceId]?.text), codes.length ? codes.join(', ') : tr('no code', 'sin código'), showAuthors(p) ? authorNote(p, q) : ''].filter(Boolean).join(' · ') })
     out.push({ t: 'quote', text: quoteText(p, q) || tr('(no text)', '(sin texto)') })
     if (q.description) out.push({ t: 'p', text: `${tr('Comment', 'Comentario')}: ${q.description}` })
   }
@@ -219,12 +229,14 @@ export function coocSheet(m: CoMatrix, coefficient: boolean): Sheet {
 
 export function memosDoc(p: Project): Block[] {
   const notes = Object.values(p.notes)
+  const ref = quoteRefs(p)
   const aboutQuote = (id: string) => {
     const q = p.selections[id]
     const t = quoteText(p, q).replace(/\s+/g, ' ').trim()
     const short = t.length > 160 ? `${t.slice(0, 160)}…` : t
     const doc = p.sources[q.sourceId]?.name ?? tr('Document', 'Documento')
-    return tr(`the quote “${short}” (${doc}, ${quoteWhere(q.anchor, p.sources[q.sourceId]?.text)})`, `la cita «${short}» (${doc}, ${quoteWhere(q.anchor, p.sources[q.sourceId]?.text)})`)
+    const num = ref(q) ? ` ${ref(q)}` : ''
+    return tr(`the quote${num} “${short}” (${doc}, ${quoteWhere(q.anchor, p.sources[q.sourceId]?.text)})`, `la cita${num} «${short}» (${doc}, ${quoteWhere(q.anchor, p.sources[q.sourceId]?.text)})`)
   }
   const target = (id: string) =>
     p.codes[id]

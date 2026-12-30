@@ -78,7 +78,7 @@ export function QuoteCard({
       <div className="quote-meta">
         <span className="quote-where">
           {num && num.doc > 0 && (
-            <span className="quote-ref" title={tr(`Document ${num.doc}, quote ${num.quote} (in reading order)`, `Documento ${num.doc}, cita ${num.quote} (en orden de lectura)`)}>
+            <span className="quote-ref" title={tr(`Document ${num.doc}, quote ${num.quote}. The number never changes: use it to cite the quote`, `Documento ${num.doc}, cita ${num.quote}. El número no cambia: sirve para citarla`)}>
               {tr('Quote', 'Cita')} {quoteRef(num.doc, num.quote)}
             </span>
           )}

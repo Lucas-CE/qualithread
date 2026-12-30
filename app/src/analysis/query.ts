@@ -2,6 +2,7 @@
 // reports (Word, Excel) use exactly the same numbers.
 
 import { locale, tr } from '../i18n.ts'
+import { inReadingOrder } from '../qdpx/anchors.ts'
 import type { Anchor, Code, Project, Selection, VariableValue } from '../qdpx/model.ts'
 
 // ───────────────────────── utilities ─────────────────────────
@@ -319,6 +320,8 @@ export function pruneFilter(p: Project, f: QuoteFilter): QuoteFilter {
   }
 }
 
+const inDocument = (p: Project, sourceId: string): Selection[] => p.sources[sourceId].selectionIds.map((id) => p.selections[id]).filter((q) => !!q)
+
 /**
  * What is searched in each quote, already normalized. It is kept next to the quote and normalized again only if it
  * changed (its text, its comment or the name of a code): typing in the search box does not normalize 7,000 quotes per key.
@@ -345,11 +348,10 @@ export function filterQuotes(p: Project, f: QuoteFilter): Selection[] {
     if (!sources.has(sid)) continue
     // Quotes in the document with any of the relation's codes (the "others").
     const others = nearCodes.size
-      ? p.sources[sid].selectionIds.map((id) => p.selections[id]).filter((o) => o && isFragment(o) && codeIdsOf(p, o).some((c) => nearCodes.has(c)))
+      ? inDocument(p, sid).filter((o) => isFragment(o) && codeIdsOf(p, o).some((c) => nearCodes.has(c)))
       : []
-    for (const qid of p.sources[sid].selectionIds) {
-      const q = p.selections[qid]
-      if (!q || !isFragment(q)) continue
+    for (const q of inReadingOrder(inDocument(p, sid))) {
+      if (!isFragment(q)) continue
       const codes = codeIdsOf(p, q)
       if (f.uncoded && codes.length) continue
       if (groups.length) {

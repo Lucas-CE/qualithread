@@ -8,6 +8,8 @@ import { applyOps, type Command } from '../store/ops.ts'
 import { cmdAddSources, cmdAddUser, cmdCreateCode, cmdCreateMemo, cmdCreateTextQuotation, cmdRemoveUser, cmdUpdateMemo, makeCode, makeTextSource, newId } from '../store/commands.ts'
 import { csv, docx, xlsx, xmlText } from './office.ts'
 import { codeTable, cooccurrence, filterQuotes } from './query.ts'
+import { withNumbers } from '../store/numbers.ts'
+import { quoteRefs } from './quoteRefs.ts'
 import { authorNote, codebookDoc, codebookSheet, codeTableDoc, codeTableSheet, coocSheet, memosDoc, quotesByCodeDoc, quotesDoc, quotesSheet, reportFileName } from './reports.ts'
 
 /** Reads each XML in the ZIP and fails if any is malformed. */
@@ -217,5 +219,21 @@ describe('authors in the reports', () => {
       ['', 'No author'],
     ])
     expect(quotesSheet(sample().p, filterQuotes(sample().p, {})).rows[0]).toHaveLength(5)
+  })
+
+  it('every report carries the number of the quote shown on screen, and lists them in reading order', () => {
+    const s = sample()
+    const p = withNumbers(s.p).project
+    const quotes = filterQuotes(p, {})
+    const refs = quotes.map(quoteRefs(p))
+    expect(refs.every((r) => /^1:\d+$/.test(r))).toBe(true)
+    expect(new Set(refs).size).toBe(refs.length)
+    const sheet = quotesSheet(p, quotes)
+    expect(sheet.rows[0][0]).toBe('No.')
+    expect(sheet.rows.slice(1).map((r) => r[0])).toEqual(refs)
+    const texts = [...quotesByCodeDoc(p, [s.miedo.id], quotes), ...quotesDoc(p, quotes)].map((b) => ('text' in b ? b.text : ''))
+    for (const r of refs) expect(texts.some((t) => t.startsWith(`Quote ${r} · `))).toBe(true)
+    const starts = quotes.map((q) => (q.anchor.kind === 'text' ? q.anchor.start : 0))
+    expect(starts).toEqual([...starts].sort((a, b) => a - b))
   })
 })

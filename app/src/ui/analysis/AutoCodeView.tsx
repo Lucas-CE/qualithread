@@ -127,11 +127,11 @@ export function AutoCodeView({ p, go, edit, initialTerm }: { p: Project; go: Go;
           {tr(
             <>
               Separate several terms with commas: any of them counts. Accents and capitals don't matter. It searches the text of {plural(textDocs, 'document')}{' '}
-              (PDFs and images are coded by hand).
+              (images and the transcripts of audio and video are coded by hand).
             </>,
             <>
               Separa varios términos con coma: cuenta cualquiera de ellos. No importan tildes ni mayúsculas. Busca en el texto de {plural(textDocs, 'documento')}{' '}
-              (los PDF e imágenes se codifican a mano).
+              (las imágenes y las transcripciones de audio y video se codifican a mano).
             </>,
           )}
         </p>

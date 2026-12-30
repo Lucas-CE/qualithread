@@ -6,7 +6,7 @@ import type { Code, Project, Selection } from '../../qdpx/model.ts'
 import { cmdDeleteCode, cmdMergeCodes, cmdToggleSetMember, cmdUpdateCode, codeAndDescendants } from '../../store/commands.ts'
 import { neighbors } from '../../store/network.ts'
 import { CodePicker, ConfirmDelete, DraftInput, DraftTextarea, type Edit } from '../edit.tsx'
-import { NEW_CODE_COLORS, codeColor, codePath, selectionsUnder } from '../helpers.ts'
+import { NEW_CODE_COLORS, codeColor, codePath, inProjectOrder, selectionsUnder } from '../helpers.ts'
 import { MemoChips } from '../MemoChips.tsx'
 import type { Go } from '../nav.ts'
 import { QuoteInContext } from '../QuoteInContext.tsx'
@@ -37,7 +37,7 @@ export function CodeView({
   const [merging, setMerging] = useState(false)
   /** how many quotes are drawn: a code with thousands of quotes is shown in chunks */
   const [shown, setShown] = useState(PAGE)
-  const sels = includeChildren ? selectionsUnder(p, byCode, code.id) : byCode.get(code.id) ?? []
+  const sels = inProjectOrder(p, includeChildren ? selectionsUnder(p, byCode, code.id) : byCode.get(code.id) ?? [])
   const bySource = new Map<string, Selection[]>()
   for (const s of sels) {
     const list = bySource.get(s.sourceId)
