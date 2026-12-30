@@ -19,6 +19,7 @@ import {
   quotationRow,
   str,
 } from './rows.ts'
+import { NUMBERING_TABLE, numbersFromRows, numbersToSql, withNumbers } from './numbers.ts'
 import { SCHEMA, SCHEMA_VERSION } from './schema.ts'
 
 const PROJECT = '__project__'
@@ -98,6 +99,8 @@ export async function saveProject(db: Db, p: Project, projectId: string): Promis
   for (const v of Object.values(p.variables)) st.push(insertSql('variable', { id: v.id, name: v.name, type: v.type, description: v.description }))
   for (const c of Object.values(p.cases)) st.push(insertSql('case_', { id: c.id, json: json(c) }))
   for (const g of Object.values(p.graphs)) st.push(insertSql('network', { id: g.id, json: json(g) }))
+
+  st.push(...numbersToSql(withNumbers(p).project.numbers ?? {}))
 
   await db.batch(st)
 }
@@ -245,6 +248,12 @@ export async function loadProject(db: Db): Promise<{ project: Project; projectId
     if (g) project.graphs[g.id] = g
   }
 
-  return { project, projectId: String(pr.id) }
+  // Projects from before there were fixed numbers get them now, in reading order: the ones they were already showing.
+  await db.batch([{ sql: NUMBERING_TABLE }])
+  project.numbers = numbersFromRows(await db.all('SELECT * FROM numbering'))
+  const numbered = withNumbers(project)
+  if (numbered.project !== project) await db.batch(numbersToSql(numbered.added))
+
+  return { project: numbered.project, projectId: String(pr.id) }
 }
 

@@ -147,6 +147,13 @@ CREATE TABLE IF NOT EXISTS network (
   json TEXT NOT NULL                        -- Whole Graph (nodes with position, and edges)
 );
 
+-- Fixed number of each document (scope '') and quote (scope = its document). Rows are never deleted: see numbers.ts.
+CREATE TABLE IF NOT EXISTS numbering (
+  id    TEXT PRIMARY KEY,
+  scope TEXT NOT NULL,
+  n     INTEGER NOT NULL
+);
+
 -- Log of each change: audit trail and basis for undoing and syncing later on.
 CREATE TABLE IF NOT EXISTS event_log (
   seq     INTEGER PRIMARY KEY AUTOINCREMENT,

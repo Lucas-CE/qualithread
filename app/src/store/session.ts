@@ -3,8 +3,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { tr } from '../i18n.ts'
-import type { Project } from '../qdpx/model.ts'
+import type { Numbers, Project } from '../qdpx/model.ts'
 import type { Db } from './db.ts'
+import { numbersToSql, withNumbers } from './numbers.ts'
 import { applyOps, opsToSql, type Command } from './ops.ts'
 
 export type SaveStatus = { state: 'guardado'; at?: Date } | { state: 'guardando' } | { state: 'error'; message: string }
@@ -42,9 +43,9 @@ export function useSession(db: Db, initial: Project): Session {
   const failed = useRef(false)
 
   const persist = useCallback(
-    (ops: Command['do'], label: string) => {
+    (ops: Command['do'], label: string, added: Numbers) => {
       const textOf = (sid: string) => current.current.sources[sid]?.text
-      const stmts = opsToSql(ops, label, textOf)
+      const stmts = [...opsToSql(ops, label, textOf), ...numbersToSql(added)]
       setStatus({ state: 'guardando' })
       queue.current = queue.current.then(async () => {
         if (failed.current) return
@@ -65,10 +66,10 @@ export function useSession(db: Db, initial: Project): Session {
 
   const apply = useCallback(
     (ops: Command['do'], label: string) => {
-      const next = applyOps(current.current, ops)
+      const { project: next, added } = withNumbers(applyOps(current.current, ops), current.current)
       current.current = next
       setProject(next)
-      persist(ops, label)
+      persist(ops, label, added)
     },
     [persist],
   )

@@ -11,6 +11,7 @@
 
 import JSZip from 'jszip'
 import { countsOf, importRefiQda } from './import.ts'
+import { NUMBERS_MARK } from './numbersXml.ts'
 import { tr } from '../i18n.ts'
 import type { Anchor, Archive, Code, Coding, Note, Project, Selection, Source, VariableValue } from './model.ts'
 
@@ -567,11 +568,23 @@ export async function exportQdpx(p: Project, archive: Archive): Promise<ExportRe
   for (const nid of p.projectNoteIds) if (p.notes[nid]) x.empty('NoteRef', { targetGUID: g(nid) })
   x.close('Project')
 
-  const xml = x.toString()
+  const xml = x.toString() + numbersComment(p)
   zip.file('project.qde', xml)
   if (!files.size) zip.folder('sources')
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } })
   return { bytes, fileName: `${safeFileName(p.name || tr('project', 'proyecto'))}.qdpx`, xml, warnings }
+}
+
+/**
+ * The fixed numbers of documents and quotes, which the standard has no place for: they go in an XML comment at the
+ * end, which the other programs skip. The whole-document quote has no id of its own in the standard: it goes with the
+ * one import gives it.
+ */
+function numbersComment(p: Project): string {
+  if (!p.numbers) return ''
+  const doc = (id: string) => (id ? g(id) : id)
+  const rows = Object.entries(p.numbers).map(([id, { scope, n }]) => [p.selections[id]?.anchor.kind === 'whole' || id.endsWith('#documento') ? `${doc(scope)}#documento` : g(id), doc(scope), n])
+  return `\n<!--${NUMBERS_MARK}${JSON.stringify(rows)}-->\n`
 }
 
 const SHAPES = new Set(['Person', 'Oval', 'Rectangle', 'RoundedRectangle', 'Star', 'LeftTriangle', 'RightTriangle', 'UpTriangle', 'DownTriangle', 'Note'])

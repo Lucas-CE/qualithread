@@ -1,25 +1,20 @@
-// How a quote is named for the researcher: “Quote 3:12” (document 3, quote 12 in reading order) and where it is
+// How a quote is named for the researcher: “Quote 3:12” (document 3, quote 12; fixed numbers, see store/numbers.ts) and where it is
 // (paragraph, page or time), instead of character positions that mean nothing to them.
 
 import { paragraphAt } from '../../analysis/query.ts'
 import { tr } from '../../i18n.ts'
 import type { Project, Selection, Source } from '../../qdpx/model.ts'
-import { formatMs, groupSelections } from '../helpers.ts'
+import { formatMs } from '../helpers.ts'
 
-/**
- * Number of each quote within its document (from 1), in reading order: first those of the whole document, then by
- * position in the text, page, time or place in the image. Quotes with the same anchor are shown as a single card, so
- * they share a number.
- */
-export function quoteNumbers(sels: Selection[]): Map<string, number> {
-  const out = new Map<string, number>()
-  groupSelections(sels).forEach((g, i) => g.forEach((s) => out.set(s.id, i + 1)))
-  return out
+/** Number of a quote shown as a card (`group`: the quotes with that same anchor); undefined if it has none yet. */
+export function quoteNumber(p: Project, group: Selection[]): number | undefined {
+  const ns = group.map((s) => p.numbers?.[s.id]?.n).filter((n) => n !== undefined)
+  return ns.length ? Math.min(...ns) : undefined
 }
 
-/** Number of the document in the project (from 1), in the order of the document list; 0 if it is not there. */
+/** Fixed number of the document in the project; 0 if it has none. */
 export function documentNumber(p: Project, sourceId: string): number {
-  return p.sourceOrder.indexOf(sourceId) + 1
+  return p.numbers?.[sourceId]?.n ?? 0
 }
 
 export { paragraphAt }

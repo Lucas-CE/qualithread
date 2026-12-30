@@ -252,8 +252,13 @@ export interface Project {
   variables: Record<string, Variable>
   cases: Record<string, Case>
   graphs: Record<string, Graph>
+  /** fixed numbers of documents and quotes (see store/numbers.ts); missing until the project is saved or opened */
+  numbers?: Numbers
   report: ImportReport
 }
+
+/** By id of document or quote. scope: '' for documents; for quotes, the id of their document. */
+export type Numbers = Record<string, { scope: string; n: number }>
 
 /** Access to the binary files of the QDPX (PDF, images, audio, video, docx). */
 export interface Archive {

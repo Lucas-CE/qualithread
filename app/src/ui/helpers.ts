@@ -1,3 +1,4 @@
+import { anchorKey, inReadingOrder } from '../qdpx/anchors.ts'
 import type { Code, Project, Selection } from '../qdpx/model.ts'
 import { locale } from '../i18n.ts'
 
@@ -155,22 +156,13 @@ export function plural(n: number, word: string): string {
 /** Groups quotes with exactly the same anchor (NVivo exports one per code). */
 export function groupSelections(sels: Selection[]): Selection[][] {
   const groups = new Map<string, Selection[]>()
-  for (const s of sels) {
-    const k = JSON.stringify(s.anchor)
-    groups.set(k, [...(groups.get(k) ?? []), s])
+  for (const s of inReadingOrder(sels)) {
+    const k = anchorKey(s)
+    const g = groups.get(k)
+    if (g) g.push(s)
+    else groups.set(k, [s])
   }
-  const order = (s: Selection) => {
-    const a = s.anchor
-    if (a.kind === 'whole') return -1
-    if (a.kind === 'text') return a.start
-    // In audio and video, segment quotes and transcript quotes are sorted together by time.
-    if (a.kind === 'transcript') return a.beginMs ?? a.start
-    if (a.kind === 'av') return a.beginMs
-    if (a.kind === 'pdf') return a.page * 1e6 - a.y1
-    if (a.kind === 'picture') return a.y1 * 1e4 + a.x1
-    return 0
-  }
-  return [...groups.values()].sort((a, b) => order(a[0]) - order(b[0]))
+  return [...groups.values()]
 }
 
 /** Initials of a name ("Ana Pérez" → "AP"), for avatars. */

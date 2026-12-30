@@ -7,6 +7,7 @@ import { lang, tr } from '../i18n.ts'
 import { newProject, type Archive, type Project } from '../qdpx/model.ts'
 import type { Db, Param, Row, Stmt } from './db.ts'
 import { newId } from './commands.ts'
+import { withNumbers } from './numbers.ts'
 import { loadProject, readInfo, saveProject, type StoredProjectInfo } from './persist.ts'
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void }
@@ -190,7 +191,7 @@ export interface OpenProject {
 
 async function opened(id: string, db: Db, project: Project, base: Archive): Promise<OpenProject> {
   const archive = await projectArchive(id, base)
-  return { id, db, project, archive, storeFile: (name, bytes) => archive.store(name, bytes) }
+  return { id, db, project: withNumbers(project).project, archive, storeFile: (name, bytes) => archive.store(name, bytes) }
 }
 
 /**

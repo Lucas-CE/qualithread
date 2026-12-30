@@ -3,6 +3,7 @@
 // Follows the specification in refi-qda/ and tolerates the quirks listed in app/README.md.
 
 import JSZip from 'jszip'
+import { numbersIn } from './numbersXml.ts'
 import { DOMParser } from '@xmldom/xmldom'
 import { tr } from '../i18n.ts'
 import type {
@@ -321,6 +322,7 @@ export async function importRefiQda(input: ImportInput): Promise<ImportResult> {
     variables: {},
     cases: {},
     graphs: {},
+    numbers: numbersIn(xml),
     report: undefined as unknown as ImportReport,
   }
 

@@ -24,7 +24,7 @@ import { DocumentDetails } from './DocumentDetails.tsx'
 import { TranscriptLoader } from './TranscriptLoader.tsx'
 import { SegmentEditor } from './SegmentEditor.tsx'
 import { MoreMenu } from './MoreMenu.tsx'
-import { documentNumber, quoteNumbers } from './quoteId.ts'
+import { documentNumber, quoteNumber } from './quoteId.ts'
 
 /** Text selection in the document or in one of its transcripts. */
 type Pick = TextPick & { transcriptId?: string }
@@ -94,12 +94,11 @@ export function DocumentView({
   // regions or time segments, which the margin does not show).
   const margin = marginPref && source.kind === 'text' && source.text !== undefined
   const activeGroup = activeSelectionId ? groups.find((g) => g.some((s) => s.id === activeSelectionId)) : undefined
-  // “Quote 3:12”: number of the document and of the quote in reading order (what is used to cite it in a report).
-  const quoteNums = useMemo(() => quoteNumbers(sels), [sels])
+  // “Quote 3:12”: fixed numbers of the document and of the quote (what is used to cite it in a memo or a report).
   const docNum = documentNumber(p, source.id)
   const numOf = (g: Selection[]) => {
-    const quote = quoteNums.get(g[0].id)
-    return quote ? { doc: docNum, quote } : undefined
+    const quote = quoteNumber(p, g)
+    return quote && docNum ? { doc: docNum, quote } : undefined
   }
   const closeQuote = () => go({ tab: 'documentos', sourceId: source.id })
   const [askDelete, setAskDelete] = useState<string | null>(null)
