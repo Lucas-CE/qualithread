@@ -8,7 +8,8 @@ export type AnalysisView = 'citas' | 'autocodificar' | 'significado' | 'palabras
 export type Nav =
   /** section: scrolls down to that part of the overview (e.g. the backups) */
   | { tab: 'resumen'; section?: 'copias' }
-  | { tab: 'documentos'; sourceId?: string; selectionId?: string; add?: boolean }
+  /** at: passage of the text to show and leave selected (from the search) */
+  | { tab: 'documentos'; sourceId?: string; selectionId?: string; add?: boolean; at?: { start: number; end: number } }
   | { tab: 'codigos'; codeId?: string }
   | { tab: 'memos'; noteId?: string }
   | { tab: 'grupos'; setId?: string }
@@ -39,7 +40,7 @@ export function visited(): Visited | undefined {
 
 /** Same screen: only the marked quote or the scroll changes. It does not deserve a Back step of its own. */
 export function sameScreen(a: Nav, b: Nav): boolean {
-  const key = (n: Nav) => JSON.stringify({ ...n, selectionId: undefined, section: undefined, focus: undefined })
+  const key = (n: Nav) => JSON.stringify({ ...n, selectionId: undefined, at: undefined, section: undefined, focus: undefined })
   return key(a) === key(b)
 }
 

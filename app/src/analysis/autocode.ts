@@ -3,7 +3,8 @@
 // Pure functions: the UI shows the results and the command (store/autocode.ts) applies them.
 
 import { tr } from '../i18n.ts'
-import type { Project } from '../qdpx/model.ts'
+import type { Project, Source } from '../qdpx/model.ts'
+import { fold } from './query.ts'
 
 export type Unit = 'palabra' | 'oracion' | 'parrafo'
 
@@ -88,6 +89,34 @@ export function findHits(p: Project, q: AutoQuery): Hit[] {
     }
   }
   return hits
+}
+
+const foldedText = new WeakMap<Source, string>()
+
+/**
+ * First places where this appears in the documents, coded or not, for the search box: at most two per document, so
+ * one interview does not take all the room. Runs on each key press: only documents that contain it are aligned.
+ */
+export function searchTexts(p: Project, query: string, max: number): { sourceId: string; start: number; end: number }[] {
+  const needle = foldAligned(query.trim())
+  const out: { sourceId: string; start: number; end: number }[] = []
+  if (!needle) return out
+  const quick = fold(needle)
+  for (const id of p.sourceOrder) {
+    const src = p.sources[id]
+    if (!src?.text) continue
+    let text = foldedText.get(src)
+    if (text === undefined) {
+      if (!fold(src.text).includes(quick)) continue
+      text = foldAligned(src.text)
+      foldedText.set(src, text)
+    }
+    for (let i = text.indexOf(needle), n = 0; i !== -1 && n < 2; i = text.indexOf(needle, i + needle.length), n++) {
+      out.push({ sourceId: id, start: i, end: i + needle.length })
+      if (out.length === max) return out
+    }
+  }
+  return out
 }
 
 /** The passage around a match, without spaces at the edges. */

@@ -84,7 +84,8 @@ describe('quote filter', () => {
   it('text and location of a quote', () => {
     const { p, a1 } = build()
     expect(quoteText(p, p.selections[a1])).toBe('Tengo miedo al despido.')
-    expect(quoteWhere(p.selections[a1].anchor)).toBe('character 1')
+    expect(quoteWhere(p.selections[a1].anchor, 'Tengo miedo al despido.')).toBe('paragraph 1')
+    expect(quoteWhere({ kind: 'text', start: 12, end: 15 }, 'First one.\n\nTwo')).toBe('paragraph 2')
     expect(quoteWhere({ kind: 'pdf', page: 2, x1: 0, y1: 0, x2: 1, y2: 1 })).toBe('page 3')
     expect(quoteWhere({ kind: 'av', beginMs: 65000, endMs: 3725000 })).toBe('1:05 – 1:02:05')
     expect(fold('Ñandú Árbol')).toBe('nandu arbol')

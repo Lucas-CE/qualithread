@@ -34,6 +34,7 @@ export function DocumentView({
   archive,
   source,
   activeSelectionId,
+  reveal,
   go,
   edit,
 }: {
@@ -41,6 +42,8 @@ export function DocumentView({
   archive: Archive
   source: Source
   activeSelectionId?: string
+  /** passage of the text to show and leave selected */
+  reveal?: { start: number; end: number }
   go: Go
   edit: Edit
 }) {
@@ -498,6 +501,7 @@ export function DocumentView({
                 activeId={activeSelectionId}
                 onPick={pick}
                 prefix={source.id}
+                reveal={reveal}
                 onSelectText={setTextPick}
                 margin={margin}
                 activeCard={

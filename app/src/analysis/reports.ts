@@ -110,7 +110,7 @@ export function quotesSheet(p: Project, quotes: Selection[], name = tr('Quotes',
     const src = p.sources[q.sourceId]
     rows.push([
       src?.name ?? '',
-      quoteWhere(q.anchor),
+      quoteWhere(q.anchor, p.sources[q.sourceId]?.text),
       quoteText(p, q),
       codeIdsOf(p, q)
         .map((id) => fullPath(p, p.codes[id]))
@@ -131,7 +131,7 @@ function quoteBlocks(p: Project, q: Selection, skipCode?: string): Block[] {
   const out: Block[] = [
     {
       t: 'meta',
-      text: [src?.name ?? tr('Document', 'Documento'), quoteWhere(q.anchor), showAuthors(p) ? authorNote(p, q, skipCode) : '', others.length ? `${tr('also', 'también')}: ${others.join(', ')}` : '']
+      text: [src?.name ?? tr('Document', 'Documento'), quoteWhere(q.anchor, p.sources[q.sourceId]?.text), showAuthors(p) ? authorNote(p, q, skipCode) : '', others.length ? `${tr('also', 'también')}: ${others.join(', ')}` : '']
         .filter(Boolean)
         .join(' · '),
     },
@@ -173,7 +173,7 @@ export function quotesDoc(p: Project, quotes: Selection[], subtitle?: string): B
       last = q.sourceId
     }
     const codes = codeIdsOf(p, q).map((id) => p.codes[id].name)
-    out.push({ t: 'meta', text: [quoteWhere(q.anchor), codes.length ? codes.join(', ') : tr('no code', 'sin código'), showAuthors(p) ? authorNote(p, q) : ''].filter(Boolean).join(' · ') })
+    out.push({ t: 'meta', text: [quoteWhere(q.anchor, p.sources[q.sourceId]?.text), codes.length ? codes.join(', ') : tr('no code', 'sin código'), showAuthors(p) ? authorNote(p, q) : ''].filter(Boolean).join(' · ') })
     out.push({ t: 'quote', text: quoteText(p, q) || tr('(no text)', '(sin texto)') })
     if (q.description) out.push({ t: 'p', text: `${tr('Comment', 'Comentario')}: ${q.description}` })
   }
@@ -219,13 +219,20 @@ export function coocSheet(m: CoMatrix, coefficient: boolean): Sheet {
 
 export function memosDoc(p: Project): Block[] {
   const notes = Object.values(p.notes)
+  const aboutQuote = (id: string) => {
+    const q = p.selections[id]
+    const t = quoteText(p, q).replace(/\s+/g, ' ').trim()
+    const short = t.length > 160 ? `${t.slice(0, 160)}…` : t
+    const doc = p.sources[q.sourceId]?.name ?? tr('Document', 'Documento')
+    return tr(`the quote “${short}” (${doc}, ${quoteWhere(q.anchor, p.sources[q.sourceId]?.text)})`, `la cita «${short}» (${doc}, ${quoteWhere(q.anchor, p.sources[q.sourceId]?.text)})`)
+  }
   const target = (id: string) =>
     p.codes[id]
       ? tr(`code ${p.codes[id].name}`, `código ${p.codes[id].name}`)
       : p.sources[id]
         ? tr(`document ${p.sources[id].name}`, `documento ${p.sources[id].name}`)
         : p.selections[id]
-          ? tr('a quote', 'una cita')
+          ? aboutQuote(id)
           : tr('another object', 'otro objeto')
   const out: Block[] = [
     { t: 'title', text: `Memos — ${p.name}` },

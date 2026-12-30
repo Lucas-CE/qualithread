@@ -1,6 +1,7 @@
 // How a quote is named for the researcher: “Quote 3:12” (document 3, quote 12 in reading order) and where it is
 // (paragraph, page or time), instead of character positions that mean nothing to them.
 
+import { paragraphAt } from '../../analysis/query.ts'
 import { tr } from '../../i18n.ts'
 import type { Project, Selection, Source } from '../../qdpx/model.ts'
 import { formatMs, groupSelections } from '../helpers.ts'
@@ -21,15 +22,7 @@ export function documentNumber(p: Project, sourceId: string): number {
   return p.sourceOrder.indexOf(sourceId) + 1
 }
 
-/** Paragraph (from 1) where position `pos` starts: each line with text counts as a paragraph. */
-export function paragraphAt(text: string, pos: number): number {
-  let n = 0
-  for (const m of text.matchAll(/[^\n]+/g)) {
-    if (m.index > pos) break
-    if (m[0].trim()) n++
-  }
-  return Math.max(1, n)
-}
+export { paragraphAt }
 
 /** Where the quote is, in words: “paragraph 4”, “page 2”, “0:12 – 0:45”, “whole document”. */
 export function quoteWhere(sel: Selection, src: Source): string {

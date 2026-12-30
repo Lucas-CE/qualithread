@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
+import { fold } from '../../analysis/query.ts'
 import { locale, tr } from '../../i18n.ts'
 import type { Code, Project, Selection } from '../../qdpx/model.ts'
 import { cmdDeleteCode, cmdMergeCodes, cmdToggleSetMember, cmdUpdateCode, codeAndDescendants } from '../../store/commands.ts'
@@ -54,6 +55,7 @@ export function CodeView({
     .filter((c) => !blocked.has(c.id))
     .sort((a, b) => a.name.localeCompare(b.name, locale))
   const own = byCode.get(code.id)?.length ?? 0
+  const twin = Object.values(p.codes).find((c) => c.id !== code.id && fold(c.name.trim()) === fold(code.name.trim()))
 
   return (
     <div className="codeview">
@@ -75,6 +77,29 @@ export function CodeView({
           {code.isCodable ? tr('Code', 'Código') : tr('Category', 'Categoría')}
         </span>
         <DraftInput className="title-edit" value={code.name} required onCommit={(v) => edit.run(cmdUpdateCode(p, code.id, { name: v }))} />
+        {twin && (
+          <p className="small twin">
+            {tr(`There is another code called “${twin.name}”.`, `Hay otro código que se llama «${twin.name}».`)}{' '}
+            <button className="linkish" onClick={() => go({ tab: 'codigos', codeId: twin.id })}>
+              {tr('See it', 'Verlo')}
+            </button>
+            {!blocked.has(twin.id) && (
+              <>
+                {' · '}
+                <button
+                  className="linkish"
+                  title={tr('The quotes of this code move to the other one. It can be undone.', 'Las citas de este código pasan al otro. Se puede deshacer.')}
+                  onClick={() => {
+                    edit.run(cmdMergeCodes(p, code.id, twin.id))
+                    go({ tab: 'codigos', codeId: twin.id })
+                  }}
+                >
+                  {tr('Merge the two', 'Unir los dos')}
+                </button>
+              </>
+            )}
+          </p>
+        )}
         <label className="muted small parent-pick">
           {tr('Inside', 'Dentro de')}{' '}
           <select value={code.parentId ?? ''} onChange={(e) => edit.run(cmdUpdateCode(p, code.id, { parentId: e.target.value || undefined }))}>

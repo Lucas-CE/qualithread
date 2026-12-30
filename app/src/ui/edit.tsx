@@ -156,6 +156,30 @@ function useDraft(value: string, commit: (v: string) => void, delay = 1000) {
     pendingDraft.current = null
     if (v !== latest.current.value) latest.current.commit(v)
   }
+  // Closing or reloading the page right after typing: what is pending is saved at once, and the browser asks before
+  // leaving, which gives the save time to finish. Switching to another tab or window also saves.
+  useEffect(() => {
+    const saveNow = () => {
+      const v = pendingDraft.current
+      if (v === null || v === latest.current.value) return false
+      window.clearTimeout(timer.current)
+      pendingDraft.current = null
+      latest.current.commit(v)
+      return true
+    }
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (saveNow()) e.preventDefault()
+    }
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') saveNow()
+    }
+    window.addEventListener('beforeunload', onLeave)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('beforeunload', onLeave)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }, [])
   // If the field disappears with an unsaved change, it is saved anyway.
   useEffect(
     () => () => {

@@ -41,11 +41,22 @@ export function quoteText(p: Project, q: Selection): string {
   return q.name
 }
 
-/** Where the quote is within the document, in words: "character 120", "page 3", "1:05 – 1:20". */
-export function quoteWhere(a: Anchor): string {
+/** Paragraph (from 1) where position `pos` starts: each line with text counts as a paragraph. */
+export function paragraphAt(text: string, pos: number): number {
+  let n = 0
+  for (const m of text.matchAll(/[^\n]+/g)) {
+    if (m.index > pos) break
+    if (m[0].trim()) n++
+  }
+  return Math.max(1, n)
+}
+
+/** Where the quote is within the document, in words: "paragraph 12", "page 3", "1:05 – 1:20". `text`: the document's. */
+export function quoteWhere(a: Anchor, text?: string): string {
   switch (a.kind) {
     case 'text':
-      return tr(`character ${a.start + 1}`, `carácter ${a.start + 1}`)
+      if (text === undefined) return tr('text not available', 'texto no disponible')
+      return tr(`paragraph ${paragraphAt(text, a.start)}`, `párrafo ${paragraphAt(text, a.start)}`)
     case 'pdf':
       return tr(`page ${a.page + 1}`, `página ${a.page + 1}`)
     case 'picture':

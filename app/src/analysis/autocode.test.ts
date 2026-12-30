@@ -4,7 +4,7 @@ import { cmdAddSources, cmdAutoCode, cmdCreateCode, cmdCreateTextQuotation, make
 import { applyOps } from '../store/ops.ts'
 import { loadProject, saveProject } from '../store/persist.ts'
 import { nodeDb, run, snapshot, undo } from '../store/testkit.ts'
-import { alreadyCoded, findHits, foldAligned, parseTerms, unitAround } from './autocode.ts'
+import { alreadyCoded, findHits, foldAligned, parseTerms, searchTexts, unitAround } from './autocode.ts'
 import { isEnglish, STOPWORDS, STOPWORDS_EN, wordFrequencies } from './words.ts'
 
 const A = `P: ¿Cómo describiría su semana?
@@ -28,6 +28,16 @@ const reload = async (db: ReturnType<typeof nodeDb>) => (await loadProject(db)).
 const textOf = (p: ReturnType<typeof newProject>, h: { sourceId: string; start: number; end: number }) => p.sources[h.sourceId].text!.slice(h.start, h.end)
 
 describe('auto-coding', () => {
+  it('the search box finds text that is not coded, without accents and at most twice per document', async () => {
+    const { p, a, b } = await setup()
+    const hits = searchTexts(p, 'ESTRES', 6)
+    expect(hits.map((h) => textOf(p, h))).toEqual(['estrés', 'Estrés', 'estrés'])
+    expect(hits.map((h) => h.sourceId)).toEqual([a.id, a.id, b.id])
+    expect(searchTexts(p, 'estres', 1)).toHaveLength(1)
+    expect(searchTexts(p, 'vacaciones', 6)).toEqual([])
+    expect(searchTexts(p, '  ', 6)).toEqual([])
+  })
+
   it('normalizes without changing positions and separates terms', () => {
     expect(foldAligned('Estrés Ñandú')).toBe('estres nandu')
     expect(foldAligned('Estrés').length).toBe('Estrés'.length)

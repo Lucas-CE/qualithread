@@ -28,7 +28,7 @@ async function parts(bytes: Uint8Array): Promise<Record<string, string>> {
 function sample() {
   let p = newProject('Tesis <docentes> & "rurales"')
   const run = (cmd: Command | null) => (p = applyOps(p, cmd!.do))
-  const A = makeTextSource({}, 'Entrevista A', 'Tengo miedo al despido.\u0001 Me alegra mi equipo.')
+  const A = makeTextSource({}, 'Entrevista A', 'Tengo miedo al despido.\u0001\nMe alegra mi equipo.')
   run(cmdAddSources([A]))
   const miedo = makeCode('Miedo')
   const alegria = makeCode('Alegría')
@@ -102,14 +102,14 @@ describe('reports', () => {
       ['Miedo', 'Miedo', 'Temor a perder el trabajo.\nIncluye amenazas.', 2, 1, '', ''],
     ])
     const qs = quotesSheet(p, quotes)
-    expect(qs.rows[1]).toEqual(['Entrevista A', 'character 1', 'Tengo miedo al despido.', 'Miedo', ''])
+    expect(qs.rows[1]).toEqual(['Entrevista A', 'paragraph 1', 'Tengo miedo al despido.', 'Miedo', ''])
     expect(qs.rows[2][3]).toBe('Alegría; Miedo')
 
     const byCode = quotesByCodeDoc(p, [miedo.id, alegria.id], quotes)
     const texts = byCode.map((b) => ('text' in b ? b.text : ''))
     expect(texts).toContain('Miedo')
     expect(texts.filter((t) => t === 'Me alegra mi equipo.')).toHaveLength(2) // appears under both codes
-    expect(texts).toContain('Entrevista A · character 26 · also: Alegría')
+    expect(texts).toContain('Entrevista A · paragraph 2 · also: Alegría')
 
     const t = codeTable(p, { by: 'documento' })
     expect(codeTableSheet(t, 'Códigos × documentos').rows.at(-1)).toEqual(['Total quotes', 2, null])
@@ -152,7 +152,7 @@ describe('authors in the reports', () => {
     run(ana)
     const beto = cmdAddUser(p, 'Beto')!
     run(beto)
-    const A = makeTextSource({}, 'Entrevista A', 'Tengo miedo al despido. Me alegra mi equipo. Nada más.')
+    const A = makeTextSource({}, 'Entrevista A', 'Tengo miedo al despido.\nMe alegra mi equipo.\nNada más.')
     run(cmdAddSources([A]))
     const miedo = makeCode('Miedo')
     const alegria = makeCode('Alegría')
@@ -168,7 +168,7 @@ describe('authors in the reports', () => {
     const q2 = q('Me alegra mi equipo.', [alegria.id], ana.userId)
     run({ label: 'Traer', do: [{ op: 'putCoding', c: { id: newId(), codeId: miedo.id, selectionId: q2, createdBy: beto.userId } }], undo: [] })
     const q3 = q('Nada más.', [alegria.id])
-    run(cmdCreateMemo({ userId: beto.userId }, 'Idea de Beto'))
+    run(cmdCreateMemo({ userId: beto.userId }, 'Idea de Beto', q2))
     return { p, ana: ana.userId, beto: beto.userId, miedo, alegria, q1, q2, q3 }
   }
 
@@ -182,13 +182,13 @@ describe('authors in the reports', () => {
 
     const quotes = filterQuotes(p, {})
     const byCode = quotesByCodeDoc(p, [miedo.id, alegria.id], quotes).map((b) => ('text' in b ? b.text : ''))
-    expect(byCode).toContain('Entrevista A · character 1 · by Ana')
-    expect(byCode).toContain('Entrevista A · character 25 · by Ana, coded by Beto · also: Alegría')
-    expect(byCode).toContain('Entrevista A · character 25 · by Ana · also: Miedo')
-    expect(byCode).toContain('Entrevista A · character 46')
+    expect(byCode).toContain('Entrevista A · paragraph 1 · by Ana')
+    expect(byCode).toContain('Entrevista A · paragraph 2 · by Ana, coded by Beto · also: Alegría')
+    expect(byCode).toContain('Entrevista A · paragraph 2 · by Ana · also: Miedo')
+    expect(byCode).toContain('Entrevista A · paragraph 3')
     const list = quotesDoc(p, quotes).map((b) => ('text' in b ? b.text : ''))
-    expect(list).toContain('character 25 · Alegría, Miedo · by Ana, also coded by Beto')
-    expect(memosDoc(p).map((b) => ('text' in b ? b.text : ''))).toContainEqual(expect.stringContaining('by Beto'))
+    expect(list).toContain('paragraph 2 · Alegría, Miedo · by Ana, also coded by Beto')
+    expect(memosDoc(p).map((b) => ('text' in b ? b.text : ''))).toContainEqual(expect.stringContaining('by Beto · about the quote “Me alegra mi equipo.” (Entrevista A, paragraph 2)'))
     const word = await parts(await docx(quotesByCodeDoc(p, [miedo.id, alegria.id], quotes)))
     expect(word['word/document.xml']).toContain('by Ana, coded by Beto')
 
@@ -196,7 +196,7 @@ describe('authors in the reports', () => {
     const solo = applyOps(p, cmdRemoveUser(p, beto, ana)!.do)
     const soloText = quotesByCodeDoc(solo, [miedo.id, alegria.id], filterQuotes(solo, {})).map((b) => ('text' in b ? b.text : ''))
     expect(soloText.some((t) => t.includes('by Ana'))).toBe(false)
-    expect(soloText).toContain('Entrevista A · character 1')
+    expect(soloText).toContain('Entrevista A · paragraph 1')
   })
 
   it('Excel: author columns if someone is named; with nobody, same as before', async () => {

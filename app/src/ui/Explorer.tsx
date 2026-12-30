@@ -363,7 +363,7 @@ export function Explorer({
       case 'documentos':
         if (nav.add) return <AddDocuments p={p} edit={edit} go={go} storeFile={storeFile} takeFiles={takeFiles} />
         if (nav.sourceId && p.sources[nav.sourceId])
-          return <DocumentView project={p} archive={archive} source={p.sources[nav.sourceId]} activeSelectionId={nav.selectionId} go={go} edit={edit} />
+          return <DocumentView project={p} archive={archive} source={p.sources[nav.sourceId]} activeSelectionId={nav.selectionId} reveal={nav.at} go={go} edit={edit} />
         return <Empty text={p.sourceOrder.length ? tr('Choose a document from the list.', 'Elige un documento de la lista.') : tr('This project has no documents yet. Add them with “+ Document”.', 'Este proyecto aún no tiene documentos. Agrégalos con «+ Documento».')} />
       case 'codigos':
         if (nav.codeId && p.codes[nav.codeId])

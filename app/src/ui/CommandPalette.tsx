@@ -4,6 +4,7 @@
 
 import { ArrowRightLeft, Ban, Brain, Download, FileText, Grid3x3, History, LayoutDashboard, Layers, LifeBuoy, NotebookPen, Plus, Quote, Search, Sparkles, Table2, Waypoints, WholeWord, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { searchTexts } from '../analysis/autocode.ts'
 import { filterQuotes, fold, quoteText } from '../analysis/query.ts'
 import type { Project } from '../qdpx/model.ts'
 import { searchEquivalences, type Equivalence } from './equivalences.ts'
@@ -138,6 +139,20 @@ export function CommandPalette({
             label: t.length > 90 ? `${t.slice(0, 90)}…` : t,
             detail: p.sources[s.sourceId]?.name,
             run: nav({ tab: 'documentos', sourceId: s.sourceId, selectionId: s.id }),
+          }
+        }),
+      )
+      add(
+        searchTexts(p, q, MAX_PER_GROUP).map((h) => {
+          const text = p.sources[h.sourceId].text!
+          const from = Math.max(0, h.start - 30)
+          return {
+            key: `t-${h.sourceId}-${h.start}`,
+            group: tr('In the text of the documents', 'En el texto de los documentos'),
+            icon: FileText,
+            label: `${from ? '…' : ''}${text.slice(from, h.end + 50).replace(/\s+/g, ' ').trim()}${h.end + 50 < text.length ? '…' : ''}`,
+            detail: p.sources[h.sourceId].name,
+            run: nav({ tab: 'documentos', sourceId: h.sourceId, at: { start: h.start, end: h.end } }),
           }
         }),
       )

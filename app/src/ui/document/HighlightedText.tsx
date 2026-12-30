@@ -32,6 +32,7 @@ export function HighlightedText({
   playing,
   onTextClick,
   activeCard,
+  reveal,
 }: {
   text: string
   ranges: Range[]
@@ -48,6 +49,8 @@ export function HighlightedText({
   onTextClick?: (position: number) => void
   /** with the margin: the active quote's card, which goes in the margin level with its text (like a comment) */
   activeCard?: ReactNode
+  /** passage to bring into view and leave selected (a result of the search) */
+  reveal?: { start: number; end: number }
 }) {
   const root = useRef<HTMLDivElement>(null)
   const byId = useMemo(() => new Map(ranges.map((r) => [r.id, r])), [ranges])
@@ -75,6 +78,17 @@ export function HighlightedText({
     if (!active) return
     document.getElementById(`seg-${prefix}-${active.start}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [active, prefix])
+
+  useEffect(() => {
+    if (!reveal || !root.current) return
+    const a = domPoint(root.current, reveal.start)
+    const b = domPoint(root.current, reveal.end)
+    if (!a || !b) return
+    window.getSelection()?.setBaseAndExtent(a.node, a.offset, b.node, b.offset)
+    const box = scrollParent(root.current)
+    const at = window.getSelection()?.getRangeAt(0).getBoundingClientRect()
+    if (box && at) box.scrollTop += at.top - box.getBoundingClientRect().top - box.clientHeight / 3
+  }, [reveal])
 
   const onMouseUp = () => {
     if (!onSelectText || !root.current) return
@@ -360,6 +374,15 @@ export interface TextPick {
   end: number
   /** position of the selection on screen, to place the toolbar */
   rect: { top: number; left: number; bottom: number; right: number }
+}
+
+/** The DOM point (text node + offset) of a position in the text: the opposite of pointOffset. */
+function domPoint(root: HTMLElement, pos: number): { node: Node; offset: number } | undefined {
+  for (const span of root.querySelectorAll<HTMLElement>('[data-start]')) {
+    const start = Number(span.dataset.start)
+    if (pos >= start && pos <= Number(span.dataset.end) && span.firstChild) return { node: span.firstChild, offset: pos - start }
+  }
+  return undefined
 }
 
 /** Converts a DOM point (node + offset) into a position in the text, using data-start/data-end. */
