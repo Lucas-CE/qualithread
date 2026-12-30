@@ -22,7 +22,7 @@ import {
   vertexLabel,
 } from './network.ts'
 import { loadProject, saveProject } from './persist.ts'
-import { hasXmllint, nodeDb, run, snapshot, undo, validateXsd } from './testkit.ts'
+import { hasXsdValidator, nodeDb, run, snapshot, undo, validateXsd } from './testkit.ts'
 
 const reload = async (db: Db) => (await loadProject(db)).project
 const noFiles = { has: () => false, read: async () => new Uint8Array() }
@@ -293,7 +293,7 @@ describe('networks', () => {
     p = await run(s.db, p, cmdConnect(p, g.graphId, vOf(p, g.graphId, s.carga.id).id, vOf(p, g.graphId, s.estres.id).id, 'es causa de'))
     p = await run(s.db, p, cmdConnect(p, g.graphId, vOf(p, g.graphId, s.memoId).id, vOf(p, g.graphId, s.carga.id).id, 'explica', 'Associative'))
     const out = await exportQdpx(p, noFiles)
-    if (hasXmllint) expect(validateXsd(out.xml, 'Project.xsd')).toBe('')
+    if (hasXsdValidator) expect(validateXsd(out.xml, 'Project.xsd')).toBe('')
     const back = (await importRefiQda({ fileName: out.fileName, data: out.bytes })).project
     const bg = back.graphs[g.graphId]
     expect(bg.name).toBe('Exportable')

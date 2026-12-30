@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../store/ops.ts'
 import { cmdCreateMemo, cmdCreateTextQuotation, makeCode } from '../store/commands.ts'
 import { exportableText, exportQdc, exportQdpx, stableGuid, verifyExport } from './export.ts'
 import { importRefiQda } from './import.ts'
 import type { ImportResult, Project } from './model.ts'
-import { hasXmllint, validateXsd } from '../store/testkit.ts'
+import { hasXsdValidator, validateXsd } from '../store/testkit.ts'
 
 const FIXTURES = join(__dirname, '../../test-fixtures')
 const EXTERNAL = join(__dirname, '../../../fixtures-externos')
@@ -125,8 +125,10 @@ const CASES: [string, string][] = [
 
 describe.each(CASES)('round trip: %s', (_label, path) => {
   const present = existsSync(path)
+  // The real projects are long (2,759 quotes): with the computer busy they go over the default 5 seconds.
+  vi.setConfig({ testTimeout: 30_000 })
 
-  it.skipIf(!present || !hasXmllint)('the exported project.qde is valid according to the official XSD', async () => {
+  it.skipIf(!present || !hasXsdValidator)('the exported project.qde is valid according to the official XSD', async () => {
     const r = await load(path)
     const { xml } = await exportQdpx(r.project, r.archive)
     expect(validate(xml, 'Project.xsd')).toBe('')
@@ -158,7 +160,7 @@ describe.each(CASES)('round trip: %s', (_label, path) => {
     expect(strip(again.xml)).toBe(strip(out.xml))
   })
 
-  it.skipIf(!present || !hasXmllint)('the codebook (.qdc) is valid and can be read again', async () => {
+  it.skipIf(!present || !hasXsdValidator)('the codebook (.qdc) is valid and can be read again', async () => {
     const r = await load(path)
     const { xml } = exportQdc(r.project)
     expect(validate(xml, 'Codebook.xsd')).toBe('')
@@ -182,7 +184,7 @@ describe('what is coded in the app goes out in the export', () => {
     p = applyOps(p, [{ op: 'putNote', note: { ...p.notes[memo.noteId], text: 'Primera línea\nsegunda <con> & símbolos' } }])
 
     const out = await exportQdpx(p, r.archive)
-    if (hasXmllint) expect(validate(out.xml, 'Project.xsd')).toBe('')
+    if (hasXsdValidator) expect(validate(out.xml, 'Project.xsd')).toBe('')
     const back = (await importRefiQda({ fileName: out.fileName, data: out.bytes })).project
     const bq = back.selections[q.quotationId]
     expect(bq.anchor.kind === 'text' && back.sources[docId].text!.slice(bq.anchor.start, bq.anchor.end)).toBe('carga laboral')

@@ -40,22 +40,36 @@ export const FIXTURES = join(import.meta.dirname, '../../test-fixtures')
 export const EXTERNAL = join(import.meta.dirname, '../../../fixtures-externos')
 const SPEC = join(import.meta.dirname, '../../../refi-qda')
 
-export const hasXmllint = (() => {
+/** Same check with Python's lxml, for computers without xmllint (Windows). -I: the file comes from outside. */
+const LXML = `import sys
+from lxml import etree
+schema = etree.XMLSchema(etree.parse(sys.argv[1]))
+if not schema.validate(etree.parse(sys.argv[2])): sys.exit(str(schema.error_log))`
+
+const works = (command: string, args: string[]) => {
   try {
-    execFileSync('xmllint', ['--version'], { stdio: 'ignore' })
+    execFileSync(command, args, { stdio: 'ignore' })
     return true
   } catch {
     return false
   }
-})()
+}
 
-/** Validates against the official XSD with xmllint. Returns the errors (empty if valid). */
+const validator = works('xmllint', ['--version'])
+  ? (xsd: string, file: string) => ['xmllint', '--noout', '--schema', xsd, file]
+  : works('python', ['-I', '-c', 'import lxml.etree'])
+    ? (xsd: string, file: string) => ['python', '-I', '-c', LXML, xsd, file]
+    : undefined
+
+export const hasXsdValidator = validator !== undefined
+
+/** Validates against the official XSD. Returns the errors (empty if valid). */
 export function validateXsd(xml: string, xsd: 'Project.xsd' | 'Codebook.xsd'): string {
-  const dir = mkdtempSync(join(tmpdir(), 'qdpx-'))
-  const file = join(dir, 'doc.xml')
+  const file = join(mkdtempSync(join(tmpdir(), 'qdpx-')), 'doc.xml')
   writeFileSync(file, xml)
+  const [command, ...args] = validator!(join(SPEC, xsd), file)
   try {
-    execFileSync('xmllint', ['--noout', '--schema', join(SPEC, xsd), file], { stdio: 'pipe' })
+    execFileSync(command, args, { stdio: 'pipe' })
     return ''
   } catch (e) {
     return String((e as { stderr?: Buffer }).stderr ?? e)

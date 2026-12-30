@@ -3,6 +3,7 @@
 
 import { ArrowRight, ArrowRightLeft, Check } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
+import { onePerPassage } from '../analysis/passages.ts'
 import type { Project } from '../qdpx/model.ts'
 import { cmdUpdateProject } from '../store/commands.ts'
 import { DraftInput, DraftTextarea, type Edit } from './edit.tsx'
@@ -28,8 +29,8 @@ export function Overview({
   /** part of the overview to scroll down to when opening it */
   section?: 'copias'
 }) {
-  const byCode = useMemo(() => selectionsByCode(p), [p])
-  const quotes = Object.values(p.selections).filter((q) => q.anchor.kind !== 'whole')
+  const byCode = useMemo(() => selectionsByCode(onePerPassage(p)), [p])
+  const quotes = Object.values(onePerPassage(p).selections).filter((q) => q.anchor.kind !== 'whole')
   const coded = quotes.filter((q) => q.codingIds.length > 0).length
   const docs = p.sourceOrder.map((id) => p.sources[id])
   const docsWithQuotes = docs.filter((s) => s.selectionIds.some((id) => p.selections[id] && p.selections[id].anchor.kind !== 'whole')).length
@@ -40,6 +41,7 @@ export function Overview({
     .slice(0, 10)
   const max = top[0]?.n ?? 1
   const imported = p.report.kind !== 'nuevo'
+  const fromNvivo = /nvivo/i.test(p.origin)
 
   useEffect(() => {
     if (section === 'copias') document.getElementById('copias-de-seguridad')?.scrollIntoView({ block: 'start' })
@@ -83,7 +85,7 @@ export function Overview({
           rows={2}
           onCommit={(v) => edit.run(cmdUpdateProject(p, { description: v }))}
         />
-        {imported && (
+        {imported && !fromNvivo && (
           <button className="linkish small from-atlas" onClick={() => go({ tab: 'equivalencias' })}>
             <ArrowRightLeft size={13} /> {tr('Coming from ATLAS.ti? See where everything is', '¿Vienes de ATLAS.ti? Mira dónde quedó cada cosa')}
           </button>

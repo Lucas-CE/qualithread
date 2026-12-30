@@ -254,9 +254,9 @@ describe.skipIf(!existsSync(atlas))('real ATLAS.ti 26 export (Mac)', () => {
 describe.skipIf(!existsSync(nvivo))('real NVivo 12 export (Windows)', () => {
   it('detects \\r\\n as 2 and UTF-16, and leaves the quotes at word boundaries', async () => {
     const { project: p } = await load(nvivo)
-    const src = Object.values(p.sources)[0]
+    const src = Object.values(p.sources).find((s) => s.selectionIds.length > 0)!
     expect(src.offsetMode).toEqual({ newline: 'raw', unit: 'utf16', end: 'exclusive' })
-    expect(p.report.counts).toMatchObject({ documentos: 1, citas: 97, codigos: 60, codificaciones: 97 })
+    expect(p.report.counts).toMatchObject({ documentos: 2, citas: 2759, codigos: 152, codificaciones: 2759 })
     expect(p.report.warnings.filter((w) => w.level === 'error')).toEqual([])
   })
 })

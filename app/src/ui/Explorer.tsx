@@ -2,6 +2,7 @@
 
 import { ChartColumn, Check, ChevronRight, CircleAlert, FileText, Image, LayoutDashboard, LoaderCircle, Music, NotebookPen, Plus, Redo2, Search, Tags, Undo2, Video, Waypoints, Layers, FileType2, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { onePerPassage } from '../analysis/passages.ts'
 import type { Archive } from '../qdpx/model.ts'
 import { cmdCreateCode, cmdCreateMemo, cmdCreateSet, makeCode, makeSet } from '../store/commands.ts'
 import { cmdCreateGraph } from '../store/network.ts'
@@ -111,7 +112,7 @@ export function Explorer({
   /** how many times the Export / "Who is coding?" menu was asked to open from ⌘K (each change opens it) */
   const [openExport, setOpenExport] = useState(0)
   const [openCoder, setOpenCoder] = useState(0)
-  const byCode = useMemo(() => selectionsByCode(p), [p])
+  const byCode = useMemo(() => selectionsByCode(onePerPassage(p)), [p])
   /** The 5 codes with the most quotes, to start a network without having to look for them. */
   const topCodes = useMemo(
     () =>

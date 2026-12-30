@@ -372,10 +372,11 @@ repositories, used only as test data:
 
 | File | Source | What it tests |
 |---|---|---|
-| `atlas26-mac-imbustai.qdpx` | ATLAS.ti 26.0.1, macOS ([Imbustai/imbustai-app](https://github.com/Imbustai/imbustai-app)) | 13 documents, 161 quotes, 33 codes with hierarchy; `.qde` with another name; an emoji in the text |
-| `nvivo12-win-oltas.qdpx` | NVivo 12.6, Windows ([DEpt-metagenom/kvalitativSzovegelemzes](https://github.com/DEpt-metagenom/kvalitativSzovegelemzes)) | `Sources/` capitalized, BOM, `\r\n` counted as 2, UTF-16 positions, quotes without a name, one quote per code |
+| `atlas26-mac-imbustai.qdpx` | ATLAS.ti 26.0.1, macOS ([Imbustai/imbustai-app](https://github.com/Imbustai/imbustai-app), `atlasti-generator-samples/imbustai-sample2.qdpx`) | 13 documents, 161 quotes, 33 codes with hierarchy; `.qde` with another name; an emoji in the text |
+| `nvivo12-win-oltas.qdpx` | NVivo 12.6, Windows ([DEpt-metagenom/kvalitativSzovegelemzes](https://github.com/DEpt-metagenom/kvalitativSzovegelemzes), `social/oltas_teszt.qdpx`) | 2 documents, 2,759 quotes, 152 codes; `Sources/` capitalized, BOM, `\r\n` counted as 2, UTF-16 positions, quotes without a name, one quote per code |
 
-The tests that use them are skipped if the folder does not exist.
+The tests that use them are skipped if the folder does not exist. The ones that validate against the official XSD need
+`xmllint` or Python with `lxml`.
 
 ## Known limits
 

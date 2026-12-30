@@ -6,7 +6,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Lang } from '../i18n.ts'
 import { importRefiQda } from '../qdpx/import.ts'
 import type { Project } from '../qdpx/model.ts'
-import { hasXmllint, validateXsd } from '../store/testkit.ts'
+import { hasXsdValidator, validateXsd } from '../store/testkit.ts'
 import { DEMO_NAME, DEMO_NAMES, isDemoName } from './demoName.ts'
 import { buildDemoProject, DEMO_MEDIA, demoQdpx } from './demoProject.ts'
 
@@ -44,7 +44,7 @@ describe.each(LANGS)('example project (%s)', (language) => {
 
   it('opens the same way as an imported .qdpx, with the PDF and the picture inside and no error warnings', async () => {
     const bytes = await demoQdpx(load, language)
-    if (hasXmllint) expect(validateXsd(await (await JSZip.loadAsync(bytes)).file('project.qde')!.async('string'), 'Project.xsd')).toBe('')
+    if (hasXsdValidator) expect(validateXsd(await (await JSZip.loadAsync(bytes)).file('project.qde')!.async('string'), 'Project.xsd')).toBe('')
     const { project, archive } = await importRefiQda({ fileName: 'example.qdpx', data: bytes })
     expect(project.name).toBe(NAMES[language])
     expect(project.report.warnings.filter((w) => w.level === 'error')).toEqual([])

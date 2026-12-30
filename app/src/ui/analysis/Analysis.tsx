@@ -2,6 +2,7 @@
 // chosen view on the right.
 
 import { Brain, FileText, Grid3x3, History, Search, Sparkles, Table2, UsersRound, WholeWord, type LucideIcon } from 'lucide-react'
+import { onePerPassage } from '../../analysis/passages.ts'
 import type { QuoteFilter } from '../../analysis/query.ts'
 import { tr } from '../../i18n.ts'
 import type { Project } from '../../qdpx/model.ts'
@@ -99,14 +100,14 @@ export function Analysis({
             <h1>{current.label}</h1>
             <p>{current.hint}</p>
           </header>
-          {view === 'citas' && <QuoteSearch key={JSON.stringify(filter ?? {})} p={p} go={go} initial={filter} />}
+          {view === 'citas' && <QuoteSearch key={JSON.stringify(filter ?? {})} p={onePerPassage(p)} go={go} initial={filter} />}
           {view === 'autocodificar' && <AutoCodeView key={term ?? ''} p={p} go={go} edit={edit} initialTerm={term} />}
           {view === 'significado' && <MeaningView p={p} go={go} edit={edit} />}
           {view === 'palabras' && <WordsView p={p} go={go} />}
-          {view === 'tabla' && <CodeTableView p={p} go={go} />}
-          {view === 'coocurrencia' && <CoocView p={p} go={go} />}
+          {view === 'tabla' && <CodeTableView p={onePerPassage(p)} go={go} />}
+          {view === 'coocurrencia' && <CoocView p={onePerPassage(p)} go={go} />}
           {view === 'acuerdo' && <AgreementView p={p} go={go} edit={edit} storeFile={storeFile} />}
-          {view === 'informes' && <Reports p={p} history={history} />}
+          {view === 'informes' && <Reports p={onePerPassage(p)} history={history} />}
           {view === 'historial' && <HistoryView p={p} load={history} />}
         </div>
       </div>
