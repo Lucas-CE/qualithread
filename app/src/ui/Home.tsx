@@ -1,14 +1,15 @@
 // Home screen: projects saved in this browser, create a new one or import a .qdpx.
 
-import { BookOpen, ChevronRight, LoaderCircle, Plus, Upload } from 'lucide-react'
+import { BookOpen, ChevronRight, FilePlus2, LoaderCircle, Plus, Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { isDemoName } from '../demo/demoName.ts'
+import { ACCEPTED_ALL, isDocumentFile, isProjectFile } from '../qdpx/documents.ts'
 import { shortOrigin } from '../qdpx/origin.ts'
 import { deleteProject, listProjects } from '../store/browser.ts'
 import type { StoredProjectInfo } from '../store/persist.ts'
 import { LangToggle, Logo, ThemeToggle } from './chrome.tsx'
 import { ConfirmDelete } from './edit.tsx'
-import { AtlasExportSteps, FirstSteps, InstallHint } from './FirstSteps.tsx'
+import { BringProject, BrowserHint, InstallHint } from './FirstSteps.tsx'
 import { initials } from './helpers.ts'
 import { ReportLink } from './ReportProblem.tsx'
 import { setReportContext } from '../diagnostics/capture.ts'
@@ -26,13 +27,15 @@ export function Home({
   error?: string
   onImport: (fileName: string, data: ArrayBuffer) => void
   onOpen: (info: StoredProjectInfo) => void
-  onCreate: (name: string) => void
+  /** files: interviews to add as soon as the project is created */
+  onCreate: (name: string, files?: File[]) => void
 }) {
   const [dragging, setDragging] = useState(false)
   const [examples, setExamples] = useState<string[]>([])
   const [projects, setProjects] = useState<StoredProjectInfo[]>()
   const [storageError, setStorageError] = useState<string>()
   const [newName, setNewName] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<string>()
   const blocked = !!busy || !!storageError
 
   const refresh = useCallback(() => {
@@ -56,6 +59,27 @@ export function Home({
   }, [refresh])
 
   const loadFile = async (file: File) => onImport(file.name, await file.arrayBuffer())
+  /** Whatever was dropped or chosen: a project is imported; interviews start a new project with them inside. */
+  const start = (files: File[]) => {
+    if (!files.length || blocked) return
+    setFileError(undefined)
+    const project = files.find((f) => isProjectFile(f.name))
+    if (project) return void loadFile(project)
+    if (!files.some((f) => isDocumentFile(f.name))) {
+      setFileError(
+        tr(
+          `“${files[0].name}” cannot be opened here. Use Word (.docx), LibreOffice (.odt), text, PDF, images, audio or video, or a .qdpx project.`,
+          `«${files[0].name}» no se puede abrir aquí. Usa Word (.docx), LibreOffice (.odt), texto, PDF, imágenes, audio o video, o un proyecto .qdpx.`,
+        ),
+      )
+      return
+    }
+    const base = tr('My project', 'Mi proyecto')
+    const taken = new Set(projects?.map((pr) => pr.name))
+    let name = base
+    for (let i = 2; taken.has(name); i++) name = `${base} ${i}`
+    onCreate(name, files)
+  }
   const loadExample = async (name: string) => {
     const res = await fetch(`/__fixtures/${encodeURIComponent(name)}`)
     onImport(name, await res.arrayBuffer())
@@ -72,7 +96,7 @@ export function Home({
     })
     onImport(tr('example-project.qdpx', 'proyecto-de-ejemplo.qdpx'), bytes.slice().buffer)
   }
-  const demoButton = (className: string, label = tr('Try it with an example project', 'Probar con un proyecto de ejemplo')) => (
+  const demoButton = (className: string, label = tr('Look at an example', 'Mirar un ejemplo')) => (
     <button type="button" className={className} disabled={blocked} onClick={() => void loadDemo()} title={tr('Fictional interviews with teachers, a PDF report and an image, already coded: to look around the app without bringing in your data', 'Entrevistas ficticias a profesores, un informe en PDF y una imagen, ya codificados: para mirar la app sin traer tus datos')}>
       <BookOpen size={15} /> {label}
     </button>
@@ -127,8 +151,7 @@ export function Home({
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        const file = e.dataTransfer.files[0]
-        if (file && !blocked) void loadFile(file)
+        start([...e.dataTransfer.files])
       }}
     >
       <header className="landing-top">
@@ -161,10 +184,22 @@ export function Home({
               </span>
               <h1>{tr('Qualitative analysis, without the friction.', 'Análisis cualitativo, sin fricción.')}</h1>
               <p>{tr('Code interviews, PDFs and images, write memos and compare codes across documents. Nothing is uploaded to any server.', 'Codifica entrevistas, PDF e imágenes, escribe memos y compara códigos entre documentos. Nada se sube a ningún servidor.')}</p>
-              <div className="hero-actions">{demoButton('ghost')}</div>
             </header>
           )
         )}
+
+        {/* Problems go at the top: below the fold nobody would see why nothing happened. */}
+        {(storageError || error || fileError) && (
+          <p className="error-box" role="alert">
+            {storageError ?? fileError ?? error}
+          </p>
+        )}
+        {busy && (
+          <p className="muted busy-line">
+            <LoaderCircle size={15} className="spin" /> {busy}
+          </p>
+        )}
+        {projects && !storageError && <BrowserHint />}
 
         {createForm && <section className="card">{createForm}</section>}
 
@@ -216,23 +251,43 @@ export function Home({
           </section>
         )}
 
-        {projects && !hasProjects && newName === null && <FirstSteps importButton={importButton('primary')} onCreate={blocked ? undefined : () => setNewName('')} />}
-
-        {busy && (
-          <p className="muted busy-line">
-            <LoaderCircle size={15} className="spin" /> {busy}
-          </p>
+        {projects && !hasProjects && newName === null && !storageError && (
+          <section className="start">
+            <label className={`dropzone start-zone${dragging ? ' on' : ''}${busy ? ' busy' : ''}`}>
+              <FilePlus2 size={26} className="start-icon" />
+              <strong>{tr('Drag your interviews here, or click to choose them', 'Arrastra aquí tus entrevistas, o haz clic para elegirlas')}</strong>
+              <span className="muted small">{tr('Word, PDF, text, images, audio or video. Several at once is fine.', 'Word, PDF, texto, imágenes, audio o video. Pueden ser varias a la vez.')}</span>
+              <input
+                type="file"
+                multiple
+                accept={`${ACCEPTED_ALL},.qdpx,.qde`}
+                disabled={blocked}
+                onChange={(e) => {
+                  const files = [...(e.target.files ?? [])]
+                  e.target.value = ''
+                  start(files)
+                }}
+              />
+            </label>
+            <div className="start-others">
+              <button type="button" className="ghost" disabled={blocked} onClick={() => setNewName('')}>
+                <Plus size={15} /> {tr('Start with an empty project', 'Empezar con un proyecto vacío')}
+              </button>
+              {demoButton('ghost')}
+            </div>
+            <details className="howto">
+              <summary>{tr('I already have a project in ATLAS.ti, NVivo or MAXQDA', 'Ya tengo un proyecto en ATLAS.ti, NVivo o MAXQDA')}</summary>
+              <BringProject importButton={importButton('primary')} />
+            </details>
+          </section>
         )}
-        {error && <p className="error-box">{error}</p>}
-        {storageError && <p className="error-box">{storageError}</p>}
 
         {hasProjects && (
           <>
             <InstallHint />
             <details className="howto">
-              <summary>{tr('How do I bring another project from ATLAS.ti?', '¿Cómo traigo otro proyecto desde ATLAS.ti?')}</summary>
-              <AtlasExportSteps />
-              <p className="muted small">{tr('Then use “Import .qdpx” or drag the file onto this window.', 'Después usa «Importar .qdpx» o arrastra el archivo a esta ventana.')}</p>
+              <summary>{tr('How do I bring a project from ATLAS.ti, NVivo or MAXQDA?', '¿Cómo traigo un proyecto desde ATLAS.ti, NVivo o MAXQDA?')}</summary>
+              <BringProject importButton={importLabel} />
             </details>
           </>
         )}
@@ -254,7 +309,7 @@ export function Home({
         </footer>
       </div>
 
-      {dragging && <div className="landing-drop">{tr('Drop the .qdpx file to import it', 'Suelta el archivo .qdpx para importarlo')}</div>}
+      {dragging && <div className="landing-drop">{tr('Drop your interviews to start a project with them', 'Suelta tus entrevistas para empezar un proyecto con ellas')}</div>}
     </div>
   )
 }

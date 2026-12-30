@@ -23,6 +23,32 @@ export type Nav =
 
 export type Go = (nav: Nav) => void
 
+/**
+ * What the browser's history remembers of each screen, so Back and Forward move inside the app instead of leaving it,
+ * and reloading comes back to the same place. The home screen has no state.
+ */
+export interface Visited {
+  projectId: string
+  nav: Nav
+}
+
+export function visited(): Visited | undefined {
+  const s = typeof window === 'undefined' ? null : (window.history.state as { visited?: Visited } | null)
+  return s?.visited
+}
+
+/** Same screen: only the marked quote or the scroll changes. It does not deserve a Back step of its own. */
+export function sameScreen(a: Nav, b: Nav): boolean {
+  const key = (n: Nav) => JSON.stringify({ ...n, selectionId: undefined, section: undefined, focus: undefined })
+  return key(a) === key(b)
+}
+
+export function remember(v: Visited) {
+  const prev = visited()
+  const how = prev && prev.projectId === v.projectId && sameScreen(prev.nav, v.nav) ? 'replaceState' : 'pushState'
+  window.history[how]({ visited: v }, '')
+}
+
 /** Name of each tab as shown in the bar (the equivalents one is not in the bar). */
 export const TAB_LABEL: Record<Nav['tab'], string> = {
   resumen: tr('Overview', 'Resumen'),

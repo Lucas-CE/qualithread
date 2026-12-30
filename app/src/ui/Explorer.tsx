@@ -1,7 +1,7 @@
 // Open project: top bar, tabs, side list and the chosen view.
 
 import { ChartColumn, Check, ChevronRight, CircleAlert, FileText, Image, LayoutDashboard, LoaderCircle, Music, NotebookPen, Plus, Redo2, Search, Tags, Undo2, Video, Waypoints, Layers, FileType2, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Archive } from '../qdpx/model.ts'
 import { cmdCreateCode, cmdCreateMemo, cmdCreateSet, makeCode, makeSet } from '../store/commands.ts'
 import { cmdCreateGraph } from '../store/network.ts'
@@ -27,7 +27,8 @@ import { SetView } from './groups/SetView.tsx'
 import { nextColor, selectionsByCode } from './helpers.ts'
 import { MemoView } from './memos/MemoView.tsx'
 import { NetworkView } from './networks/NetworkView.tsx'
-import { ANALYSIS_VIEWS, TAB_LABEL, type Go, type Nav } from './nav.ts'
+import { MOD, SHIFT_MOD } from './keys.ts'
+import { ANALYSIS_VIEWS, remember, TAB_LABEL, visited, type Go, type Nav } from './nav.ts'
 import { Overview } from './Overview.tsx'
 import { ReportButton } from './ReportProblem.tsx'
 import { setReportContext } from '../diagnostics/capture.ts'
@@ -43,6 +44,7 @@ export function Explorer({
   session,
   archive,
   fresh,
+  files,
   onClose,
   storeFile,
   backups,
@@ -57,13 +59,50 @@ export function Explorer({
   archive: Archive
   /** just imported or created: the overview opens */
   fresh: boolean
+  /** files to add as soon as it opens (dropped on the home screen) */
+  files?: File[]
   onClose: () => void
   storeFile: (name: string, bytes: Uint8Array) => Promise<string>
 }) {
   const p = session.project
-  const [nav, setNav] = useState<Nav>(() =>
-    !fresh && p.sourceOrder[0] ? { tab: 'documentos', sourceId: p.sourceOrder[0] } : { tab: 'resumen' },
+  const [nav, showNav] = useState<Nav>(() => {
+    const v = visited()
+    if (v?.projectId === projectId) return v.nav
+    if (files?.length) return { tab: 'documentos', add: true }
+    return !fresh && p.sourceOrder[0] ? { tab: 'documentos', sourceId: p.sourceOrder[0] } : { tab: 'resumen' }
+  })
+  const setNav = useCallback(
+    (n: Nav) => {
+      remember({ projectId, nav: n })
+      showNav(n)
+    },
+    [projectId],
   )
+  const waiting = useRef(files)
+  const takeFiles = useCallback(() => {
+    const f = waiting.current ?? []
+    waiting.current = undefined
+    return f
+  }, [])
+
+  // The browser's Back and Forward: another screen of this project, or out to the home screen.
+  const firstNav = useRef(nav)
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    remember({ projectId, nav: firstNav.current })
+    const onPop = () => {
+      // A field being written saves when it loses focus.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      const v = visited()
+      if (v?.projectId === projectId) showNav(v.nav)
+      else close.current()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [projectId])
   const [filter, setFilter] = useState('')
   const [recent, setRecent] = useState<string[]>([])
   const [naming, setNaming] = useState<'codigo' | 'grupo' | 'red' | null>(null)
@@ -120,7 +159,7 @@ export function Explorer({
       setNav(n)
       setFilter('')
     },
-    [p],
+    [p, setNav],
   )
 
   // Leads to the equivalent of something from ATLAS.ti; if it does not exist, to its row in the table of equivalents.
@@ -322,7 +361,7 @@ export function Explorer({
   const main = () => {
     switch (nav.tab) {
       case 'documentos':
-        if (nav.add) return <AddDocuments p={p} edit={edit} go={go} storeFile={storeFile} />
+        if (nav.add) return <AddDocuments p={p} edit={edit} go={go} storeFile={storeFile} takeFiles={takeFiles} />
         if (nav.sourceId && p.sources[nav.sourceId])
           return <DocumentView project={p} archive={archive} source={p.sources[nav.sourceId]} activeSelectionId={nav.selectionId} go={go} edit={edit} />
         return <Empty text={p.sourceOrder.length ? tr('Choose a document from the list.', 'Elige un documento de la lista.') : tr('This project has no documents yet. Add them with “+ Document”.', 'Este proyecto aún no tiene documentos. Agrégalos con «+ Documento».')} />
@@ -390,7 +429,12 @@ export function Explorer({
     <div className="explorer">
       <header className="topbar">
         <div className="crumbs">
-          <button className="crumb home" onClick={onClose} title={tr('Back to my projects', 'Volver a mis proyectos')}>
+          <button className="crumb home"
+            onClick={() => {
+              window.history.pushState(null, '')
+              onClose()
+            }}
+            title={tr('Back to my projects', 'Volver a mis proyectos')}>
             <Logo size={22} />
             <span className="crumb-label">{tr('Projects', 'Proyectos')}</span>
           </button>
@@ -409,17 +453,17 @@ export function Explorer({
           ))}
         </nav>
         <div className="top-actions">
-          <button className="search-btn" onClick={() => setPalette(true)} title={tr('Search documents, codes, quotes and actions (⌘K)', 'Buscar documentos, códigos, citas y acciones (⌘K)')}>
+          <button className="search-btn" onClick={() => setPalette(true)} title={tr(`Search documents, codes, quotes and actions (${MOD}K)`, `Buscar documentos, códigos, citas y acciones (${MOD}K)`)}>
             <Search size={14} />
             <span>{tr('Search', 'Buscar')}</span>
-            <kbd>⌘K</kbd>
+            <kbd>{MOD}K</kbd>
           </button>
           <CoderMenu p={p} current={coder} onChoose={setCoder} run={session.run} openSignal={openCoder} />
           <div className="session">
-            <button className="icon-btn" onClick={session.undo} disabled={!session.canUndo} title={session.canUndo ? tr(`Undo: ${session.canUndo} (⌘Z)`, `Deshacer: ${session.canUndo} (⌘Z)`) : tr('Nothing to undo', 'Nada que deshacer')} aria-label={tr('Undo', 'Deshacer')}>
+            <button className="icon-btn" onClick={session.undo} disabled={!session.canUndo} title={session.canUndo ? tr(`Undo: ${session.canUndo} (${MOD}Z)`, `Deshacer: ${session.canUndo} (${MOD}Z)`) : tr('Nothing to undo', 'Nada que deshacer')} aria-label={tr('Undo', 'Deshacer')}>
               <Undo2 size={16} />
             </button>
-            <button className="icon-btn" onClick={session.redo} disabled={!session.canRedo} title={session.canRedo ? tr(`Redo: ${session.canRedo} (⇧⌘Z)`, `Rehacer: ${session.canRedo} (⇧⌘Z)`) : tr('Nothing to redo', 'Nada que rehacer')} aria-label={tr('Redo', 'Rehacer')}>
+            <button className="icon-btn" onClick={session.redo} disabled={!session.canRedo} title={session.canRedo ? tr(`Redo: ${session.canRedo} (${SHIFT_MOD}Z)`, `Rehacer: ${session.canRedo} (${SHIFT_MOD}Z)`) : tr('Nothing to redo', 'Nada que rehacer')} aria-label={tr('Redo', 'Rehacer')}>
               <Redo2 size={16} />
             </button>
           </div>

@@ -1,7 +1,7 @@
-// First steps guide on the home screen: install the app in Chrome, export the project from ATLAS.ti and bring it
-// here. Meant for someone to follow alone, with nobody explaining next to them.
+// Help on the home screen: how to bring a project from ATLAS.ti and similar programs, and the reminder to install the
+// app. Meant for someone to follow alone, with nobody explaining next to them.
 
-import { Check, Download } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ATLAS_EXPORT_MENU, isChromium, platformOf, type Platform } from './firstSteps.ts'
 import { promptInstall, useInstall } from './install.ts'
@@ -64,69 +64,33 @@ function Step({ n, done, title, children }: { n: number; done?: boolean; title: 
   )
 }
 
-/** "Install the app" step: a direct button if Chrome offers it, otherwise how to do it by hand. */
-function InstallStep({ n }: { n: number }) {
-  const { installed, canPrompt } = useInstall()
-  const chromium = isChromium(UA)
+/** How to bring a whole project from another program, for whoever already has one. */
+export function BringProject({ importButton }: { importButton: ReactNode }) {
   return (
-    <Step n={n} done={installed} title={installed ? tr('App installed', 'App instalada') : tr('Install the app in Chrome', 'Instala la app en Chrome')}>
-      {installed ? (
-        <p className="muted small">{tr('It opens in its own window and from the Dock. Chrome does not delete its data even when space runs low.', 'Se abre en su propia ventana y desde el Dock. Chrome no borra sus datos aunque le falte espacio.')}</p>
-      ) : !chromium ? (
-        <p className="muted small">
-          {tr('This app is tested in', 'Esta app está probada en')} <strong>Google Chrome</strong>{tr('. Copy this link, open it in Chrome and continue from there: in another browser your data could be deleted.', '. Copia este link, ábrelo en Chrome y sigue desde ahí: en otro navegador tus datos podrían borrarse.')}
-        </p>
-      ) : (
-        <>
-          <p className="muted small">{tr('This way it opens in its own window and from the Dock, and Chrome does not delete your data even when space runs low.', 'Así se abre en su propia ventana y desde el Dock, y Chrome no borra tus datos aunque le falte espacio.')}</p>
-          {canPrompt ? (
-            <button className="primary small" type="button" onClick={() => void promptInstall()}>
-              <Download size={14} /> {tr('Install', 'Instalar')}
-            </button>
-          ) : (
-            <p className="muted small">
-              {tr('Click the install icon at the end of the address bar, or the ⋮ menu → Cast, save, and share → Install page as app.', 'Haz clic en el ícono de instalar al final de la barra de direcciones, o en el menú ⋮ → Transmitir, guardar y compartir → Instalar página como app.')}
-            </p>
-          )}
-        </>
-      )}
-    </Step>
-  )
-}
-
-/** Full guide for someone arriving for the first time (no projects yet). */
-export function FirstSteps({ importButton, onCreate }: { importButton: ReactNode; onCreate?: () => void }) {
-  return (
-    <section className="first-steps card">
-      <header>
-        <p className="label-mono">{tr('First steps', 'Primeros pasos')}</p>
-        <h2>{tr('Bring your ATLAS.ti project', 'Trae tu proyecto de ATLAS.ti')}</h2>
-      </header>
+    <div className="first-steps">
       <ol className="first-step-list">
-        <InstallStep n={1} />
-        <Step n={2} title={tr('Export your project from ATLAS.ti', 'Exporta tu proyecto desde ATLAS.ti')}>
+        <Step n={1} title={tr('Export it from your program', 'Expórtalo desde tu programa')}>
           <AtlasExportSteps />
+          <p className="muted small">{tr('In NVivo and MAXQDA, look for “REFI-QDA” among the export options.', 'En NVivo y MAXQDA, busca «REFI-QDA» entre las opciones para exportar.')}</p>
         </Step>
-        <Step n={3} title={tr('Bring it here', 'Tráelo aquí')}>
+        <Step n={2} title={tr('Bring it here', 'Tráelo aquí')}>
           <p className="muted small">
-            {tr('Drag the .qdpx file onto this window or choose it with the button. Documents, quotes, codes, memos and groups are kept; the app tells you if something could not be brought in. Your ATLAS.ti project is not touched.', 'Arrastra el archivo .qdpx a esta ventana o elígelo con el botón. Se conservan documentos, citas, códigos, memos y grupos; la app te dice si algo no se pudo traer. Tu proyecto de ATLAS.ti no se toca.')}
+            {tr('Drag the .qdpx file onto this window or choose it with the button. Documents, quotes, codes, memos and groups are kept; the app tells you if something could not be brought in. Your original project is not touched.', 'Arrastra el archivo .qdpx a esta ventana o elígelo con el botón. Se conservan documentos, citas, códigos, memos y grupos; la app te dice si algo no se pudo traer. Tu proyecto original no se toca.')}
           </p>
           {importButton}
         </Step>
       </ol>
-      <footer className="muted small">
-        {tr('Everything stays on this computer: nothing is uploaded to the internet. From time to time the app will remind you to save a copy to a file, in case the browser data is deleted.', 'Todo queda en este computador: nada se sube a internet. De vez en cuando la app te recordará guardar una copia en un archivo, por si se borran los datos del navegador.')}
-        {onCreate && (
-          <>
-            {' '}
-            {tr('Starting from scratch?', '¿Empiezas de cero?')}{' '}
-            <button className="linkish" type="button" onClick={onCreate}>
-              {tr('Create a new project', 'Crear un proyecto nuevo')}
-            </button>
-          </>
-        )}
-      </footer>
-    </section>
+    </div>
+  )
+}
+
+/** Outside Chrome or Edge: a warning before someone starts working, since their data could be deleted. */
+export function BrowserHint() {
+  if (isChromium(UA)) return null
+  return (
+    <p className="howto small">
+      {tr('This app is tested in Chrome and Edge. Copy this link and open it there: in another browser your data could be deleted.', 'Esta app está probada en Chrome y Edge. Copia este link y ábrelo ahí: en otro navegador tus datos se podrían borrar.')}
+    </p>
   )
 }
 

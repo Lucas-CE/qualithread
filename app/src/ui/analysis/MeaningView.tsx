@@ -15,6 +15,7 @@ import { codeColor, nextColor, plural } from '../helpers.ts'
 import type { Go } from '../nav.ts'
 import { DocScope } from './DocScope.tsx'
 import { scopeSources } from './scope.ts'
+import { MOD } from '../keys.ts'
 
 const PAGE = 30
 type Mode = 'frase' | 'codigo'
@@ -209,11 +210,11 @@ export function MeaningView({ p, go, edit }: { p: Project; go: Go; edit: Edit })
           <span>
             {tr(
               <>
-                Done: {plural(done.n, 'passage')} coded with <strong>{p.codes[done.codeId]?.name}</strong>. Undo with <kbd>⌘Z</kbd>.
+                Done: {plural(done.n, 'passage')} coded with <strong>{p.codes[done.codeId]?.name}</strong>. Undo with <kbd>{MOD}Z</kbd>.
               </>,
               <>
                 Listo: {plural(done.n, 'fragmento')} {done.n === 1 ? 'codificado' : 'codificados'} con <strong>{p.codes[done.codeId]?.name}</strong>. Se deshace
-                con <kbd>⌘Z</kbd>.
+                con <kbd>{MOD}Z</kbd>.
               </>,
             )}
           </span>

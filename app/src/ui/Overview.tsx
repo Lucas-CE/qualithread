@@ -83,9 +83,11 @@ export function Overview({
           rows={2}
           onCommit={(v) => edit.run(cmdUpdateProject(p, { description: v }))}
         />
-        <button className="linkish small from-atlas" onClick={() => go({ tab: 'equivalencias' })}>
-          <ArrowRightLeft size={13} /> {tr('Coming from ATLAS.ti? See where everything is', '¿Vienes de ATLAS.ti? Mira dónde quedó cada cosa')}
-        </button>
+        {imported && (
+          <button className="linkish small from-atlas" onClick={() => go({ tab: 'equivalencias' })}>
+            <ArrowRightLeft size={13} /> {tr('Coming from ATLAS.ti? See where everything is', '¿Vienes de ATLAS.ti? Mira dónde quedó cada cosa')}
+          </button>
+        )}
       </header>
 
       {justImported && importDetails}

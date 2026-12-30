@@ -47,6 +47,9 @@ export function CodeSuggestions({ p, text, onPick }: { p: Project; text: string;
     }
   }, [on, enough, query, ex])
 
+  // With few quotes there is nothing to suggest from: better not to show anything than to explain why.
+  if (ex.length < MIN_EXAMPLES) return null
+
   if (!on) {
     return (
       <div className="suggest-row">
@@ -73,7 +76,7 @@ export function CodeSuggestions({ p, text, onPick }: { p: Project; text: string;
         {tr('Suggested', 'Sugeridos')}
       </span>
       {!enough ? (
-        <span className="muted small">{ex.length < MIN_EXAMPLES ? tr(`Code at least ${MIN_EXAMPLES} quotes to get suggestions.`, `Codifica al menos ${MIN_EXAMPLES} citas para recibir sugerencias.`) : tr('Select more text.', 'Selecciona más texto.')}</span>
+        <span className="muted small">{tr('Select more text.', 'Selecciona más texto.')}</span>
       ) : state.kind === 'loading' ? (
         <span className="muted small">
           {state.progress?.phase === 'download'

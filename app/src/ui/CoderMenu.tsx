@@ -11,6 +11,7 @@ import type { Command } from '../store/ops.ts'
 import { ConfirmDelete } from './edit.tsx'
 import { initials, plural } from './helpers.ts'
 import { locale, tr } from '../i18n.ts'
+import { MOD } from './keys.ts'
 
 const codificaciones = (n: number, extra = '') => `${n.toLocaleString(locale)} ${tr(`${extra}coding${n === 1 ? '' : 's'}`, n === 1 ? `codificación${extra}` : `codificaciones${extra && `${extra}s`}`)}`
 
@@ -105,7 +106,7 @@ export function CoderMenu({
     if (!w.total) {
       // They did nothing: removed right away (with undo).
       run(cmdRemoveUser(p, id))
-      setNotice(tr(`${p.users[id].name} was removed. You can undo it (⌘Z).`, `Se quitó a ${p.users[id].name}. Puedes deshacerlo (⌘Z).`))
+      setNotice(tr(`${p.users[id].name} was removed. You can undo it (${MOD}Z).`, `Se quitó a ${p.users[id].name}. Puedes deshacerlo (${MOD}Z).`))
       return
     }
     const other = users.find((u) => u.id !== id)
@@ -119,7 +120,7 @@ export function CoderMenu({
     if (!cmd || !who) return
     run(cmd)
     const merged = cmd.merged ? ` ${codificaciones(cmd.merged, tr('repeated ', ' repetida'))} ${cmd.merged === 1 ? tr('was combined with the one already there', 'se juntó con la que ya había') : tr('were combined with the ones already there', 'se juntaron con las que ya había')}.` : ''
-    setNotice(tr(`${who.name} was removed${removing.to ? ` and their work went to ${p.users[removing.to]?.name}` : ' and their work was left without an author'}.${merged} You can undo it (⌘Z).`, `Se quitó a ${who.name}${removing.to ? ` y su trabajo pasó a ${p.users[removing.to]?.name}` : ' y su trabajo quedó sin autor'}.${merged} Puedes deshacerlo (⌘Z).`))
+    setNotice(tr(`${who.name} was removed${removing.to ? ` and their work went to ${p.users[removing.to]?.name}` : ' and their work was left without an author'}.${merged} You can undo it (${MOD}Z).`, `Se quitó a ${who.name}${removing.to ? ` y su trabajo pasó a ${p.users[removing.to]?.name}` : ' y su trabajo quedó sin autor'}.${merged} Puedes deshacerlo (${MOD}Z).`))
     setRemoving(null)
   }
   const add = () => {

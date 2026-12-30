@@ -9,6 +9,7 @@ import type { Archive, Project } from '../../qdpx/model.ts'
 import { mergeIsEmpty, planMerge, relinkFiles, type MergeSummary } from '../../store/merge.ts'
 import type { Edit } from '../edit.tsx'
 import { plural } from '../helpers.ts'
+import { MOD } from '../keys.ts'
 
 /** “1 codificación”, “3 codificaciones” (plural() only adds an s). */
 const pl = (n: number, one: string, many: string) => `${n.toLocaleString(locale)} ${n === 1 ? one : many}`
@@ -134,12 +135,12 @@ export function MergeCoder({
             <>
               Done: {codings(state.summary.codificaciones.nuevas)} added
               {state.summary.porCodificador.length > 0 && ` from ${state.summary.porCodificador.map((x) => x.name).join(', ')}`}. If something doesn't look right, undo it with
-              ⌘Z.
+              {MOD}Z.
             </>,
             <>
               Listo: se agregaron {codings(state.summary.codificaciones.nuevas)}
               {state.summary.porCodificador.length > 0 && ` de ${state.summary.porCodificador.map((x) => x.name).join(', ')}`}. Si algo no calza, deshazlo con
-              ⌘Z.
+              {MOD}Z.
             </>,
           )}
         </p>
@@ -265,7 +266,7 @@ export function MergeCoder({
             <button className="ghost small" onClick={() => setState({ step: 'idle' })}>
               {mergeIsEmpty(s) ? tr('Close', 'Cerrar') : tr('Cancel', 'Cancelar')}
             </button>
-            {!mergeIsEmpty(s) && <span className="muted small">{tr('It is a single step: undo it with ⌘Z.', 'Es un solo paso: se deshace con ⌘Z.')}</span>}
+            {!mergeIsEmpty(s) && <span className="muted small">{tr(`It is a single step: undo it with ${MOD}Z.`, `Es un solo paso: se deshace con ${MOD}Z.`)}</span>}
           </div>
         </div>
       )}

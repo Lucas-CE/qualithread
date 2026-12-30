@@ -4492,6 +4492,37 @@ button.te-time:not(:disabled):hover {
   color: var(--bad-text);
 }
 
+/* Start (home, no projects yet) */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.start-zone {
+  margin: 0;
+  padding: 44px 24px;
+  box-shadow: var(--shadow-sm);
+}
+.start-zone strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+}
+.start-icon {
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.start-others {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.start .howto {
+  margin-top: 10px;
+}
+.howto .first-steps {
+  margin-top: 6px;
+}
 /* First steps guide (home) */
 .visually-hidden {
   position: absolute;

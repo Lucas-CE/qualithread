@@ -47,6 +47,11 @@ export const ACCEPTED_ALL = `${ACCEPTED},${Object.keys(MEDIA)
   .map((e) => `.${e}`)
   .join(',')}`
 
+/** Is it a whole project (REFI-QDA), and not an interview? */
+export const isProjectFile = (fileName: string) => /\.(qdpx|qde|qdc|xml)$/i.test(fileName)
+/** Can it be added as a document, judging by its extension? */
+export const isDocumentFile = (fileName: string) => ACCEPTED_ALL.split(',').some((ext) => fileName.toLowerCase().endsWith(ext))
+
 /** Document type of a media file (or undefined if it is text or is not recognized). */
 export function mediaKind(fileName: string): { kind: 'pdf' | 'picture' | 'audio' | 'video'; ext: string } | undefined {
   const ext = (/\.([^.]+)$/.exec(fileName)?.[1] ?? '').toLowerCase()

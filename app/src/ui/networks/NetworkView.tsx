@@ -30,6 +30,7 @@ import { pngBytes, svgMarkup } from './imageExport.ts'
 import { useResolvedTheme } from '../theme.ts'
 import { DOC_COLOR, MEMO_COLOR, NET_COLORS, OTHER_COLOR, toLight } from './colors.ts'
 import { NetworkPanel, RelationAsk } from './NetworkPanel.tsx'
+import { isMac } from '../keys.ts'
 
 type View = { k: number; tx: number; ty: number }
 export type NetSel = { kind: 'node'; id: string } | { kind: 'edge'; id: string } | null
@@ -296,10 +297,10 @@ export function NetworkView({ p, graphId, byCode, go, edit }: { p: Project; grap
             }} disabled={nodes.length < 2} title={tr('Arrange automatically (can be undone)', 'Ordenar automáticamente (se puede deshacer)')}>
             {tr('Arrange', 'Ordenar')}
           </button>
-          <button className="ghost small icon" onClick={() => zoom(1 / 1.25)} title={tr('Zoom out (⌘ + wheel)', 'Alejar (⌘ + rueda)')}>
+          <button className="ghost small icon" onClick={() => zoom(1 / 1.25)} title={tr(`Zoom out (${isMac ? '⌘' : 'Ctrl'} + wheel)`, `Alejar (${isMac ? '⌘' : 'Ctrl'} + rueda)`)}>
             −
           </button>
-          <button className="ghost small icon" onClick={() => zoom(1.25)} title={tr('Zoom in (⌘ + wheel)', 'Acercar (⌘ + rueda)')}>
+          <button className="ghost small icon" onClick={() => zoom(1.25)} title={tr(`Zoom in (${isMac ? '⌘' : 'Ctrl'} + wheel)`, `Acercar (${isMac ? '⌘' : 'Ctrl'} + rueda)`)}>
             +
           </button>
           <button className="ghost small" onClick={reframe} title={tr('Fit the whole network in view', 'Encuadrar toda la red')}>

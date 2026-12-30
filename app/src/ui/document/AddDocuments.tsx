@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { tr } from '../../i18n.ts'
 import { ACCEPTED_ALL, DocumentError, mediaKind, readDocumentFile } from '../../qdpx/documents.ts'
 import type { Project, Source } from '../../qdpx/model.ts'
@@ -25,11 +25,14 @@ export function AddDocuments({
   edit,
   go,
   storeFile,
+  takeFiles,
 }: {
   p: Project
   edit: Edit
   go: Go
   storeFile: (name: string, bytes: Uint8Array) => Promise<string>
+  /** files that arrived before this screen was open (dropped on the home screen); only given once */
+  takeFiles?: () => File[]
 }) {
   const [busy, setBusy] = useState(false)
   const [results, setResults] = useState<Result[]>([])
@@ -95,6 +98,15 @@ export function AddDocuments({
     setBusy(false)
   }
 
+  const add = useRef(addFiles)
+  useEffect(() => {
+    add.current = addFiles
+  })
+  useEffect(() => {
+    const files = takeFiles?.() ?? []
+    if (files.length) void add.current(files)
+  }, [takeFiles])
+
   const addPasted = () => {
     const text = pasteText.replace(/\r\n?/g, '\n')
     if (!text.trim()) return
@@ -149,7 +161,7 @@ export function AddDocuments({
 
       {results.length > 0 && (
         <section className="add-results">
-          {added.length > 0 && <p className="small">{tr(`${plural(added.length, 'document')} added.`, `Se agregaron ${plural(added.length, 'documento')}.`)}</p>}
+          {added.length > 0 && <p className="small">{tr(`${plural(added.length, 'document')} added.`, `${added.length === 1 ? 'Se agregó' : 'Se agregaron'} ${plural(added.length, 'documento')}.`)}</p>}
           <ul>
             {results.map((r, i) => (
               <li key={i} className={r.error ? 'bad-line' : ''}>

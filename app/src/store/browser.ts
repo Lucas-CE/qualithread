@@ -193,7 +193,20 @@ async function opened(id: string, db: Db, project: Project, base: Archive): Prom
   return { id, db, project, archive, storeFile: (name, bytes) => archive.store(name, bytes) }
 }
 
-export async function listProjects(): Promise<StoredProjectInfo[]> {
+/**
+ * Listing opens and closes every database for a moment, and opening a project uses one of them: they take turns, or
+ * the list would close the database of the project being opened (it happens when the page reloads inside a project).
+ */
+let turn: Promise<unknown> = Promise.resolve()
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = turn.then(work)
+  turn = mine.catch(() => undefined)
+  return mine
+}
+
+export const listProjects = (): Promise<StoredProjectInfo[]> => inTurn(readProjects)
+
+async function readProjects(): Promise<StoredProjectInfo[]> {
   await init()
   const names = await call<string[]>('list')
   const out: StoredProjectInfo[] = []
@@ -240,7 +253,9 @@ export async function createProject(name: string): Promise<OpenProject> {
   return opened(id, db, project, await archiveFromBytes(undefined))
 }
 
-export async function openProject(id: string): Promise<OpenProject> {
+export const openProject = (id: string): Promise<OpenProject> => inTurn(() => readProject(id))
+
+async function readProject(id: string): Promise<OpenProject> {
   const db = await openDb(id)
   const { project } = await loadProject(db)
   return opened(id, db, project, await archiveFromBytes(await readOriginal(id)))

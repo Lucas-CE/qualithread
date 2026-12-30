@@ -12,6 +12,7 @@ import { cmdPseudonymize } from '../store/pseudo.ts'
 import { download, MIME } from './download.ts'
 import { plural } from './helpers.ts'
 import { locale, tr } from '../i18n.ts'
+import { MOD } from './keys.ts'
 
 interface Row {
   term: string
@@ -147,7 +148,7 @@ export function PseudonymizeDialog({
             <button
               className="ghost small"
               disabled={!cmd || state.kind === 'working'}
-              title={tr('Replaces the names in this project (undo with ⌘Z)', 'Reemplaza los nombres en este proyecto (se deshace con ⌘Z)')}
+              title={tr(`Replaces the names in this project (undo with ${MOD}Z)`, `Reemplaza los nombres en este proyecto (se deshace con ${MOD}Z)`)}
               onClick={() => {
                 if (!cmd) return
                 run(cmd)

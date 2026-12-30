@@ -12,6 +12,7 @@ import { codeColor, nextColor, plural } from '../helpers.ts'
 import type { Go } from '../nav.ts'
 import { DocScope } from './DocScope.tsx'
 import { scopeSources } from './scope.ts'
+import { MOD } from '../keys.ts'
 
 const PAGE = 150
 
@@ -143,11 +144,11 @@ export function AutoCodeView({ p, go, edit, initialTerm }: { p: Project; go: Go;
             {tr(
               <>
                 Done: {plural(done.n, 'passage')} coded with <strong>{p.codes[done.codeId]?.name}</strong>
-                {done.added ? ` (${done.added} ${done.added === 1 ? 'was already a quote' : 'were already quotes'})` : ''}. Undo with <kbd>⌘Z</kbd>.
+                {done.added ? ` (${done.added} ${done.added === 1 ? 'was already a quote' : 'were already quotes'})` : ''}. Undo with <kbd>{MOD}Z</kbd>.
               </>,
               <>
                 Listo: {plural(done.n, 'fragmento')} {done.n === 1 ? 'codificado' : 'codificados'} con <strong>{p.codes[done.codeId]?.name}</strong>
-                {done.added ? ` (${done.added} ya eran citas)` : ''}. Se deshace con <kbd>⌘Z</kbd>.
+                {done.added ? ` (${done.added} ya eran citas)` : ''}. Se deshace con <kbd>{MOD}Z</kbd>.
               </>,
             )}
           </span>
@@ -292,7 +293,7 @@ export function AutoCodeView({ p, go, edit, initialTerm }: { p: Project; go: Go;
           </button>
           {done && (
             <span className="muted small undo-hint">
-              <Undo2 size={13} /> ⌘Z
+              <Undo2 size={13} /> {MOD}Z
             </span>
           )}
         </div>
