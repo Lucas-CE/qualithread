@@ -7,7 +7,7 @@ The interface is in English, with a switch to Spanish.
 To add a text to the interface, write it in both languages with `tr('Open', 'Abrir')`, from `app/src/i18n.ts`.
 The choice is saved in the browser; what people write in their projects is never translated.
 
-Live at https://analisis-cualitativo-seven.vercel.app. Every push to `main` deploys `app/`.
+Live at https://analisis-cualitativo-seven.vercel.app.
 
 | Folder | What is in it |
 |---|---|
