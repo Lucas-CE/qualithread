@@ -1,0 +1,103 @@
+/* Analysis tab: sidebar with the views in groups and the chosen view on the right. */
+
+.analysis-shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Same sidebar as Documents, Codes or Memos, a bit narrower: it only navigates. */
+.sidebar.analysis-side {
+  width: 252px;
+  padding-top: 14px;
+  overflow-y: auto;
+}
+.analysis-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.analysis-group .list {
+  padding: 0 8px;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.analysis-group-label {
+  margin: 0;
+  padding: 0 17px 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--faint);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme='dark'] .analysis-group-label {
+  color: var(--muted);
+}
+
+.analysis-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--bg);
+}
+.analysis-main .analysis {
+  max-width: 1160px;
+  padding: 26px 36px 80px;
+}
+
+.analysis-head {
+  margin: 0 0 18px;
+}
+.analysis-head h1 {
+  font-size: 1.3rem;
+  letter-spacing: -0.015em;
+}
+.analysis-head p {
+  margin: 5px 0 0;
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+/* Medium screens: narrower sidebar and less space around the view. */
+@media (max-width: 1180px) {
+  .sidebar.analysis-side {
+    width: 236px;
+  }
+  .analysis-group .list button {
+    font-size: 0.95rem;
+  }
+  .analysis-main .analysis {
+    padding: 22px 24px 72px;
+  }
+}
+
+/* Narrow screens: the sidebar shows only icons (the name is in the title of each button). */
+@media (max-width: 920px) {
+  .sidebar.analysis-side {
+    width: 56px;
+  }
+  .analysis-group-label {
+    font-size: 0;
+    padding: 0;
+    margin: 0 14px 6px;
+    border-top: 1px solid var(--line);
+  }
+  .analysis-group:first-child .analysis-group-label {
+    border-top: 0;
+    margin: 0;
+  }
+  .analysis-group .list button {
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .analysis-group .list .label {
+    display: none;
+  }
+}

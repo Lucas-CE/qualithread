@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Source of public/demo/staff-room-board.jpg (build.py photographs it with headless Chrome, 960 × 640).
+     Every note sits where it does in the Spanish picture: both share PICTURE_BOXES in demoProject.ts. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Staff room bulletin board</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body { position: relative; width: 960px; height: 640px; overflow: hidden; background: linear-gradient(#f0e9dc, #e4dccb); font: 14px/18px Arial, Helvetica, sans-serif; color: #1f1f1f }
+  body > * { position: absolute }
+  .board { left: 60px; top: 46px; width: 872px; height: 502px; border: 16px solid #7a5230; border-radius: 6px; background: #c8965a; box-shadow: 0 6px 14px #0004, inset 0 0 30px #0003 }
+  .title { left: 60px; width: 840px; top: 62px; text-align: center; font: 700 22px/28px "Comic Sans MS", cursive; color: #3a2a18 }
+  .note { padding: 18px 16px; background: #fff; box-shadow: 0 3px 7px #0004 }
+  .note h2 { font-size: 15px; line-height: 20px; margin-bottom: 4px }
+  .hand { font: 700 18px/21.5px "Segoe Print", "Comic Sans MS", cursive; padding: 13px 15px; letter-spacing: -.6px }
+  .pin { width: 14px; height: 14px; border-radius: 50%; box-shadow: 1px 2px 3px #0005 }
+  table { border-spacing: 3px; width: 196px; margin: 4px -9px }
+  td { height: 20px; text-align: center; font-size: 11.5px; line-height: 14px; background: #f1f1f1 }
+  .on { background: #fde0e0; color: #b3201f; font-weight: 700 }
+  .table { left: 0; top: 560px; width: 960px; height: 80px; background: #8a6848; box-shadow: 0 -3px 8px #0003 }
+  .paper { width: 150px; background: repeating-linear-gradient(#fff 0 5px, #d5d5d5 5px 6px); box-shadow: 0 1px 3px #0005 }
+  .mug { top: 500px; width: 58px; height: 66px; border-radius: 0 0 10px 10px; box-shadow: inset -8px 0 #0001 }
+  .mug::after { content: ""; position: absolute; left: 56px; top: 14px; width: 22px; height: 38px; border: 6px solid var(--c); border-left: 0; border-radius: 0 16px 16px 0 }
+</style>
+<div class="board"></div>
+<div class="title">Staff room</div>
+<div class="note" style="left:104px;top:106px;width:250px;height:150px;transform:rotate(-1.5deg)"><h2>Curriculum office · Reminder</h2>Upload lesson-by-lesson plans to the platform before Friday 5:00 pm. Evidence for the inclusion program too.</div>
+<div class="note" style="left:384px;top:110px;width:230px;height:130px;transform:rotate(1deg);background:#ecf5ff"><h2>Self-care workshop</h2>Friday 4:30 pm, after classes.<br><b>Attendance is mandatory.</b></div>
+<div class="note" style="left:648px;top:104px;width:210px;height:170px;transform:rotate(-1deg);padding-top:12px"><h2 style="text-align:center;margin:0">August · cover</h2>
+  <table>
+    <tr><td>M<td>T<td>W<td>T<td>F
+    <tr><td class="on">4<td>5<td class="on">6<td class="on">7<td>8
+    <tr><td class="on">11<td class="on">12<td>13<td class="on">14<td class="on">15
+    <tr><td>18<td class="on">19<td class="on">20<td>21<td class="on">22
+  </table>
+</div>
+<div class="note hand" style="left:120px;top:296px;width:190px;height:150px;transform:rotate(2.3deg);background:#fff59d">Thanks Paula for covering my classes this week! I owe you a coffee ♥<br>— Caro</div>
+<div class="note hand" style="left:346px;top:290px;width:200px;height:140px;transform:rotate(-1.8deg);background:#c8f0c0">Lunch together on Thursdays, even if it's just 15 minutes 🙂</div>
+<div class="note hand" style="left:584px;top:306px;width:270px;height:120px;transform:rotate(1.4deg);background:#ffd1e0">Has anyone finished the grade spreadsheets? I'm halfway through... and it's 11:40 pm</div>
+<div class="pin" style="left:220px;top:99px;background:#d93030"></div>
+<div class="pin" style="left:493px;top:103px;background:#2f62e0"></div>
+<div class="table"></div>
+<div class="paper" style="left:150px;top:510px;height:56px"></div>
+<div class="paper" style="left:146px;top:500px;height:46px"></div>
+<div class="mug" style="left:430px;background-color:#e5484d;--c:#e5484d"></div>
+<div class="mug" style="left:530px;background-color:#3e9b4f;--c:#3e9b4f"></div>
+<div class="mug" style="left:630px;background-color:#f5a524;--c:#f5a524"></div>
+</html>

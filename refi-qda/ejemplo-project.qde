@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Root: a single <Project>. The default namespace is required: without it, the XSD does not validate. -->
+<Project xmlns="urn:QDA-XML:project:1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="urn:QDA-XML:project:1.0 http://schema.qdasoftware.org/versions/Project/v1.0/Project.xsd"
+         name="Tesis - Carga laboral docente"
+         origin="NuestraApp 0.1"
+         creatingUserGUID="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21"
+         creationDateTime="2026-12-19T10:00:00Z"
+         modifyingUserGUID="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21"
+         modifiedDateTime="2026-12-19T11:30:00Z">
+
+  <!-- 1. Users: every author (creatingUser/modifyingUser) points to these GUIDs. -->
+  <Users>
+    <User guid="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21" name="Investigador" id="inv"/>
+  </Users>
+
+  <!-- 2. Codebook: hierarchy by nesting. isCodable="false" = a folder or category that cannot be applied. -->
+  <CodeBook>
+    <Codes>
+      <Code guid="a1000000-0000-4000-8000-000000000001" name="Carga laboral" isCodable="false" color="#E53935">
+        <Description>Categoría: experiencias de sobrecarga en el trabajo docente.</Description>
+        <Code guid="a1000000-0000-4000-8000-000000000002" name="Falta de tiempo" isCodable="true" color="#E53935">
+          <Description>Percepción de no alcanzar a cumplir las tareas.</Description>
+        </Code>
+        <Code guid="a1000000-0000-4000-8000-000000000003" name="Trabajo fuera de horario" isCodable="true" color="#FB8C00"/>
+      </Code>
+    </Codes>
+  </CodeBook>
+
+  <!-- 3. Variables (typed attributes). Defined once and used in Cases or Sources through VariableValue. -->
+  <Variables>
+    <Variable guid="b2000000-0000-4000-8000-000000000001" name="Años de experiencia" typeOfVariable="Integer"/>
+    <Variable guid="b2000000-0000-4000-8000-000000000002" name="Dependencia" typeOfVariable="Text"/>
+  </Variables>
+
+  <!-- 4. Cases: group sources or selections (e.g. a person interviewed several times) and carry variable values. -->
+  <Cases>
+    <Case guid="c3000000-0000-4000-8000-000000000001" name="Docente 01">
+      <VariableValue>
+        <VariableRef targetGUID="b2000000-0000-4000-8000-000000000001"/>
+        <IntegerValue>12</IntegerValue>
+      </VariableValue>
+      <VariableValue>
+        <VariableRef targetGUID="b2000000-0000-4000-8000-000000000002"/>
+        <TextValue>Municipal</TextValue>
+      </VariableValue>
+      <SourceRef targetGUID="d4000000-0000-4000-8000-000000000001"/>
+    </Case>
+  </Cases>
+
+  <!-- 5. Sources. The file lives in sources/<GUID>.txt inside the ZIP (.qdpx); here it is referenced with internal://. -->
+  <Sources>
+    <TextSource guid="d4000000-0000-4000-8000-000000000001" name="Entrevista 01.docx"
+                plainTextPath="internal://d4000000-0000-4000-8000-000000000001.txt"
+                creatingUser="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21" creationDateTime="2026-12-19T10:05:00Z">
+      <!-- Selection = "quotation" in ATLAS.ti. Positions in Unicode code points from 0 over the .txt.
+           In practice the end is exclusive (interval [start, end) ): 99-78 = 21 = length of "Siento que no alcanzo". -->
+      <PlainTextSelection guid="e5000000-0000-4000-8000-000000000001" name="Siento que no alcanzo"
+                          startPosition="78" endPosition="99"
+                          creatingUser="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21" creationDateTime="2026-12-19T10:20:00Z">
+        <Description>Comentario de la cita (en ATLAS.ti: "comment" de la quotation).</Description>
+        <Coding guid="f6000000-0000-4000-8000-000000000001"
+                creatingUser="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21" creationDateTime="2026-12-19T10:20:00Z">
+          <CodeRef targetGUID="a1000000-0000-4000-8000-000000000002"/>
+        </Coding>
+        <!-- Memo linked to this quotation -->
+        <NoteRef targetGUID="90000000-0000-4000-8000-000000000001"/>
+      </PlainTextSelection>
+      <PlainTextSelection guid="e5000000-0000-4000-8000-000000000002" name="corrijo pruebas hasta las once..."
+                          startPosition="101" endPosition="143">
+        <Coding guid="f6000000-0000-4000-8000-000000000002">
+          <CodeRef targetGUID="a1000000-0000-4000-8000-000000000003"/>
+        </Coding>
+      </PlainTextSelection>
+    </TextSource>
+  </Sources>
+
+  <!-- 6. Notes = memos. A Note is a TextSource: it can have inline text or an internal .txt. -->
+  <Notes>
+    <Note guid="90000000-0000-4000-8000-000000000001" name="Memo: tiempo como recurso escaso"
+          creatingUser="0b6a3c1e-1f2d-4c3b-9a8e-7d6c5b4a3f21" creationDateTime="2026-12-19T10:25:00Z">
+      <PlainTextContent>La falta de tiempo aparece ligada a la corrección nocturna. Revisar en entrevistas 2-5.</PlainTextContent>
+    </Note>
+  </Notes>
+
+  <!-- 7. Links: relation between any two objects by GUID (code-code, quotation-quotation, memo-code...). -->
+  <Links>
+    <Link guid="71000000-0000-4000-8000-000000000001" name="es causa de" direction="OneWay"
+          originGUID="a1000000-0000-4000-8000-000000000003" targetGUID="a1000000-0000-4000-8000-000000000002"/>
+  </Links>
+
+  <!-- 8. Sets = ATLAS.ti groups (of codes, documents or memos). -->
+  <Sets>
+    <Set guid="72000000-0000-4000-8000-000000000001" name="Grupo: entrevistas ola 1">
+      <MemberSource targetGUID="d4000000-0000-4000-8000-000000000001"/>
+    </Set>
+  </Sets>
+
+  <!-- 9. Graphs = networks. Vertices with a position; representedGUID points to the real object. -->
+  <Graphs>
+    <Graph guid="73000000-0000-4000-8000-000000000001" name="Red: carga laboral">
+      <Vertex guid="74000000-0000-4000-8000-000000000001" representedGUID="a1000000-0000-4000-8000-000000000003"
+              name="Trabajo fuera de horario" firstX="40" firstY="60" shape="RoundedRectangle" color="#FB8C00"/>
+      <Vertex guid="74000000-0000-4000-8000-000000000002" representedGUID="a1000000-0000-4000-8000-000000000002"
+              name="Falta de tiempo" firstX="300" firstY="60" shape="RoundedRectangle" color="#E53935"/>
+      <Edge guid="75000000-0000-4000-8000-000000000001" representedGUID="71000000-0000-4000-8000-000000000001"
+            name="es causa de" sourceVertex="74000000-0000-4000-8000-000000000001"
+            targetVertex="74000000-0000-4000-8000-000000000002" direction="OneWay" lineStyle="solid"/>
+    </Graph>
+  </Graphs>
+
+  <Description>Proyecto de ejemplo mínimo para probar importación REFI-QDA.</Description>
+</Project>

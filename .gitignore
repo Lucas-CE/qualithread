@@ -1,0 +1,7 @@
+# Exportaciones reales bajadas de repos públicos: solo datos de prueba locales, no se versionan.
+fixtures-externos/
+
+node_modules/
+dist/
+.DS_Store
+*.log

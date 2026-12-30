@@ -1,0 +1,198 @@
+/* Quote card (code page, quote finder, table cells): the quote first. */
+
+.qcard {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.qcard:hover {
+  border-color: var(--line-strong);
+}
+
+.qcard-text {
+  margin: 0;
+  font-family: var(--reading);
+  font-size: 1.035rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qcard-quote {
+  color: var(--text);
+  background: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent);
+  border-radius: 3px;
+  padding: 1px 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+[data-theme='dark'] .qcard-quote {
+  background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
+}
+.qcard-quote.plain {
+  background: none;
+  padding: 0;
+}
+.qcard-ctx {
+  color: var(--muted);
+}
+.qcard-time {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+/* Image region: the crop on the left and its name beside it. */
+.qcard-region {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.qcard-region .qcard-text {
+  flex: 1;
+  min-width: 0;
+}
+.qcard-crop-slot {
+  flex: none;
+  width: 168px;
+  display: flex;
+  justify-content: center;
+}
+.qcard-crop {
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background-color: var(--panel-2);
+  background-repeat: no-repeat;
+}
+
+.qcard-comment {
+  margin: 8px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--text-2);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.qcard > .chips {
+  margin-top: 8px;
+}
+
+/* Footer: document and codes on the left, actions on the right. */
+.qcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 10px;
+  min-height: 24px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.qcard-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 280px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.qcard-source svg {
+  flex: none;
+  color: var(--faint);
+}
+.qcard-source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qcard-codes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.qcard-codes .code-chip {
+  font-size: 0.75rem;
+  padding: 0 8px;
+}
+.qcard-also {
+  margin-right: 2px;
+  color: var(--faint);
+}
+.qcard-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.qcard-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 3px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.qcard-action:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.qcard-action:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.qcard:hover .qcard-action:last-child {
+  color: var(--accent-text);
+}
+
+/* Headings by document above the cards (code page and finder). */
+.codeview .code-doc h3,
+.results .result-source {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 26px 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.codeview .code-doc:first-of-type h3,
+.results > div:first-child .result-source {
+  margin-top: 14px;
+}
+.codeview .code-doc h3 a,
+.results .result-source a {
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+}
+.codeview .code-doc h3 a:hover,
+.results .result-source a:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.code-doc .qcard-count {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--faint);
+}

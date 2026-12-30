@@ -1,0 +1,118 @@
+/* ═════════════════════════════════════════════════════════════════════════════
+   Top bar in narrow windows (13" MacBook with the window not maximized, or with another one beside it).
+   From wider to narrower: search shrinks to its icon and the theme, the language and "Report" move to the "⋯" menu;
+   then the tabs shrink to their icon except the chosen one; finally, all of them to their icon.
+   The name of each tab stays in its title (tooltip) and in its aria-label.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+.lang-toggle {
+  display: inline-flex;
+  flex: none;
+}
+.lang-toggle button {
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.lang-toggle button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.lang-toggle button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.top-more {
+  display: none;
+  position: relative;
+}
+.top-more .more-btn {
+  width: 32px;
+  height: 32px;
+}
+.top-more.has-dot .more-menu::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--panel);
+  pointer-events: none;
+}
+.top-more .more-pop {
+  top: calc(100% + 8px);
+  min-width: 230px;
+}
+
+@media (max-width: 1180px) {
+  .topbar {
+    gap: 10px;
+  }
+  .top-actions {
+    gap: 4px;
+  }
+  .top-actions > .report-btn,
+  .top-actions > .theme-btn,
+  .top-actions > .lang-toggle {
+    display: none;
+  }
+  .top-more {
+    display: block;
+  }
+  .search-btn {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .search-btn kbd {
+    display: none;
+  }
+  .session {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1040px) {
+  /* Tabs as icons; the chosen one keeps its name to show where you are. */
+  .topbar .tabs button svg {
+    display: inline;
+  }
+  .topbar .tabs button {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .topbar .tabs button:not(.on) .tab-label {
+    display: none;
+  }
+  .crumbs {
+    max-width: 240px;
+  }
+}
+
+@media (max-width: 860px) {
+  .topbar .tabs button .tab-label {
+    display: none;
+  }
+  .topbar {
+    padding: 0 10px 0 8px;
+  }
+  .crumb {
+    padding: 5px 5px;
+  }
+}
+
+/* Sidebar (documents, codes, memos…): slightly narrower to leave width for the view. */
+@media (max-width: 1100px) {
+  .body > .sidebar {
+    width: 240px;
+  }
+}

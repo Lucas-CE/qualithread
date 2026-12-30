@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Source of public/demo/staff-climate-report.pdf (build.py prints it with headless Chrome).
+     Same length and layout as the Spanish report: each block starts at the same height, because both
+     languages share the coded regions (PDF_BOXES in demoProject.ts). -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Staff climate report 2026</title>
+<style>
+  @page { size: 612pt 792pt; margin: 0 }
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body { font: 10.5pt/15pt Arial, Helvetica, sans-serif; color: #1d2433; -webkit-print-color-adjust: exact }
+  .page { position: relative; width: 612pt; height: 791.5pt; overflow: hidden; break-after: page }
+  .page:last-child { break-after: auto }
+  .page > * { position: absolute; left: 63pt; width: 486pt }
+  .muted { color: #5b6475 }
+  .small { font-size: 8pt; line-height: 10pt }
+  h1 { font-size: 19pt; line-height: 23pt }
+  h2 { font-size: 12pt; line-height: 15pt }
+  table { border-collapse: collapse; font-size: 9.5pt; line-height: 11pt }
+  th { font-size: 8pt; letter-spacing: .4pt; color: #5b6475; text-align: left; height: 20pt }
+  td { height: 21.9pt }
+  th, td { padding: 0 4.5pt; border-bottom: .75pt solid #d5d9e0 }
+  td:last-child, th:last-child { text-align: right; width: 81pt }
+  .bar { display: flex; align-items: center; height: 16.9pt; font-size: 9pt; line-height: 11pt }
+  .bar span { width: 163.5pt }
+  .bar i { height: 9pt; border-radius: 1.5pt; background: #e5484d; margin-right: 6pt }
+  .bar b { font-weight: 400; font-size: 8.5pt; color: #5b6475 }
+  blockquote { height: 57.8pt; padding: 6pt 9pt; border-left: 2.25pt solid #6e56cf; background: #f3f1fb }
+  li { margin-left: 13.5pt; height: 16.5pt }
+  footer { top: 751pt; display: flex; justify-content: space-between; color: #8a92a3 }
+</style>
+<section class="page">
+  <p class="small muted" style="top:55pt">FICTIONAL DOCUMENT · CREATED FOR THE EXAMPLE PROJECT</p>
+  <h1 style="top:74pt">Staff climate report 2026</h1>
+  <p class="muted" style="top:101.5pt">Los Aromos High School · School climate team · August 2026</p>
+  <h2 style="top:132pt">1. Introduction</h2>
+  <p style="top:154pt">This report sums up the staff climate survey answered by 46 of the school's 52 teachers in July. Its purpose is to guide decisions for the second semester about workload and about the wellbeing of the team.</p>
+  <h2 style="top:215pt">2. Main results</h2>
+  <table style="top:235pt">
+    <tr><th>STATEMENT</th><th>AGREE</th></tr>
+    <tr><td>My planning hours are enough for planning and grading</td><td>18%</td></tr>
+    <tr><td>I do school work outside my working hours at least three days a week</td><td>74%</td></tr>
+    <tr><td>Records and platforms take time away from my teaching</td><td>81%</td></tr>
+    <tr><td>I can count on my colleagues' support when I need it</td><td>87%</td></tr>
+    <tr><td>The leadership team cares about my wellbeing</td><td>39%</td></tr>
+  </table>
+  <p class="small muted" style="top:369.5pt">n = 46. Five-point scale; “agree” adds up “agree” and “strongly agree”.</p>
+  <h2 style="top:396pt">3. Time spent on administrative tasks</h2>
+  <p style="top:418pt">Weekly hours reported, average by type of task:</p>
+  <div style="top:437pt">
+    <div class="bar"><span>Digital class register</span><i style="width:112.5pt"></i><b>3.1 h</b></div>
+    <div class="bar"><span>Evidence on platforms</span><i style="width:91.5pt"></i><b>2.5 h</b></div>
+    <div class="bar"><span>Reports to parents</span><i style="width:66pt"></i><b>1.8 h</b></div>
+    <div class="bar"><span>Curriculum office spreadsheets</span><i style="width:54.7pt"></i><b>1.5 h</b></div>
+  </div>
+  <p style="top:507pt">The open answers keep coming back to the same idea: time spent recording and proving is time not spent preparing lessons. Several teachers say that they finish these tasks at night or, when the week has been too full to keep up, on weekends.</p>
+  <footer class="small"><span>Staff climate report 2026</span><span>1</span></footer>
+</section>
+<section class="page">
+  <h2 style="top:70.5pt">4. What teachers say</h2>
+  <blockquote style="top:93.7pt">“In the staff room we keep each other going. What's missing is someone from above asking how we are before they ask for another spreadsheet.”<p class="small muted" style="margin-top:4pt">Open answer, high school teacher.</p></blockquote>
+  <p style="top:160pt">Mentions of support from colleagues are by far the most positive in the survey. The relationship with the leadership team, on the other hand, comes up alongside demands and deadlines.</p>
+  <h2 style="top:206pt">5. Recommendations for the second semester</h2>
+  <ul style="top:227.3pt">
+    <li>Protect planning hours: do not use them for cover except in emergencies.</li>
+    <li>Cut in half the evidence spreadsheets that the curriculum office asks for.</li>
+    <li>Schedule self-care activities within working hours, not after classes.</li>
+  </ul>
+  <h2 style="top:291.5pt">6. Next steps</h2>
+  <p style="top:313pt">The school climate team will present these results at the September staff meeting and will run the survey again in December to compare.</p>
+  <footer class="small"><span>Staff climate report 2026</span><span>2</span></footer>
+</section>
+</html>
