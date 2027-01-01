@@ -20,6 +20,7 @@ import { tr } from '../i18n.ts'
 import type { Code, Coding, FileRef, GroupSet, Link, Note, Project, Selection, Source, User, Variable } from '../qdpx/model.ts'
 import { newId } from './commands.ts'
 import { PROJECT, type Command, type Op } from './ops.ts'
+import { remapStudyNote, studyAsPlainNote, studyOf } from './study.ts'
 
 export interface MergeOptions {
   /** Name of the coder for what the file brings without an author (e.g. what was coded in this same app). */
@@ -317,6 +318,7 @@ export function planMerge(p: Project, other: Project, opts: MergeOptions, fileNa
   for (const n of Object.values(other.notes)) {
     const mine = p.notes[n.id]
     if (mine) {
+      map.set(n.id, n.id)
       s.memos.yaEstaban++
       if (mine.text.trim() !== n.text.trim())
         s.conflictos.push(
@@ -329,13 +331,15 @@ export function planMerge(p: Project, other: Project, opts: MergeOptions, fileNa
     }
     const nid = taken(n.id) ? newId() : n.id
     map.set(n.id, nid)
-    const nn: Note = { ...n, id: nid, targetIds: [], createdBy: mapUser(n.createdBy) }
-    put({ op: 'putNote', note: nn }, { op: 'delNote', id: nid })
-    s.memos.nuevos++
   }
+  const hasStudy = !!studyOf(p)
   for (const n of Object.values(other.notes)) {
     if (p.notes[n.id]) continue
     const nid = map.get(n.id)!
+    const moved = remapStudyNote(hasStudy ? studyAsPlainNote(n) : n, (id) => map.get(id))
+    const nn: Note = { ...moved, id: nid, targetIds: [], createdBy: mapUser(n.createdBy) }
+    put({ op: 'putNote', note: nn }, { op: 'delNote', id: nid })
+    s.memos.nuevos++
     const targets = n.targetIds.map((t) => map.get(t)).filter((t): t is string => !!t)
     if (other.projectNoteIds.includes(n.id)) targets.push(PROJECT)
     for (const t of new Set(targets)) put({ op: 'putMemoLink', noteId: nid, targetId: t }, { op: 'delMemoLink', noteId: nid, targetId: t })

@@ -7,6 +7,7 @@ import type { Project, Source } from '../qdpx/model.ts'
 import { applyChanges, mapThrough, type TextChange } from '../qdpx/textEdit.ts'
 import { quotationName } from './commands.ts'
 import type { Command, Op } from './ops.ts'
+import { swapStudyTexts } from './study.ts'
 
 export interface PseudoStats {
   /** occurrences replaced in the text of documents and transcripts */
@@ -86,7 +87,7 @@ export function cmdPseudonymize(p: Project, reps: Replacement[]): (Command & Pse
     }
   }
   for (const n of Object.values(p.notes)) {
-    const next = { ...n, name: swap(n.name)!, text: swap(n.text)!, description: swap(n.description) }
+    const next = { ...n, name: swap(n.name)!, text: swap(n.text)!, description: swapStudyTexts(n.description, (s) => pseudonymize(s, live)) }
     if (next.name !== n.name || next.text !== n.text || next.description !== n.description) {
       stats.fields++
       doOps.push({ op: 'putNote', note: next })
