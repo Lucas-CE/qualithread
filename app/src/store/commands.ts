@@ -20,6 +20,9 @@ export function quotationName(text: string): string {
   return t.length > 100 ? `${t.slice(0, 100)}…` : t
 }
 
+/** Of a PDF only the region is saved, so its name is the one place where its words stay: it is not trimmed like the others. */
+export const pdfQuoteName = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 4000)
+
 export interface Ctx {
   userId?: string
 }

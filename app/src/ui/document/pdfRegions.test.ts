@@ -127,6 +127,26 @@ describe('drawing new regions', () => {
   })
 })
 
+describe('lines that the region cuts', () => {
+  const view = [0, 0, 600, 800]
+  const item = (str: string, x: number, y: number, width = str.length * 6): PdfTextItem => ({ str, transform: [12, 0, 0, 12, x, y], width, height: 12 })
+  const region = (x1: number, x2: number): PdfAnchor => ({ kind: 'pdf', page: 0, x1, x2, y1: 600, y2: 740 })
+
+  it('says that something is missing, so it does not join what nobody said together', () => {
+    const items = [item('nobody listened to me in that place', 100, 700), item('and I never went back there again', 100, 680)]
+    expect(textInRegion(items, region(90, 400), view)).toBe('nobody listened to me in that place and I never went back there again')
+    expect(textInRegion(items, region(90, 200), view)).toMatch(/^nobody listened.* \[…\] and I never/)
+  })
+  it('does not take the next column for the end of the line', () => {
+    const items = [item('first line of this', 50, 700), item('another column', 320, 700), item('goes on here', 50, 680), item('more of it', 320, 680)]
+    expect(textInRegion(items, region(40, 300), view)).toBe('first line of this goes on here')
+  })
+  it('notices it when the line comes in several pieces', () => {
+    const items = [item('one', 50, 700, 20), item('two', 74, 700, 20), item('three', 50, 680, 30)]
+    expect(textInRegion(items, region(40, 71), view)).toBe('one […] three')
+  })
+})
+
 describe('moving and adjusting regions', () => {
   it('editing without changing anything does not enlarge it, and moving it there and back leaves it identical (rotated and shifted too)', async () => {
     const { doc, sels } = await load()

@@ -3,7 +3,7 @@
 // The page is built node by node (never from HTML) and read back to the plain text of analysis/chapter.ts.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { citation, factText, parseText, phraseText, quoted, writeText, type Inline, type Paragraph } from '../../analysis/chapter.ts'
+import { citation, factText, parseText, said, writeText, type Inline, type Paragraph } from '../../analysis/chapter.ts'
 import type { Project } from '../../qdpx/model.ts'
 import type { Placed } from '../../store/study.ts'
 import { tr } from '../../i18n.ts'
@@ -47,7 +47,7 @@ function phraseNode(p: Project, id: string): HTMLElement {
   return el(
     'figure',
     { class: 'placed', contenteditable: 'false', 'data-q': id },
-    el('p', {}, el('span', { class: 'fact' }, quoted(phraseText(p, id)))),
+    el('p', {}, el('span', { class: 'fact' }, said(p, id))),
     el('figcaption', {}, citation(p, id)),
     el('span', { class: 'placed-tools' }, act('up', tr('Move up', 'Subir'), '↑'), act('down', tr('Move down', 'Bajar'), '↓'), act('out', tr('Take it out of the text', 'Sacarla del texto'), '×')),
   )
@@ -116,6 +116,32 @@ function read(root: HTMLElement): { text: string; placed: Placed[] } {
 
 const keyOf = (text: string, placed: Placed[]) => JSON.stringify([text, placed.map((x) => [x.q, x.after])])
 
+/** How much text there is before the cursor, to leave it there after drawing the text again. */
+function lengthBefore(root: HTMLElement): number | undefined {
+  const sel = window.getSelection()
+  if (!sel?.rangeCount || !root.contains(sel.anchorNode)) return undefined
+  const r = document.createRange()
+  r.setStart(root, 0)
+  r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset)
+  return r.toString().length
+}
+function caretTo(root: HTMLElement, at: number) {
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const sel = window.getSelection()
+  let left = at
+  let last: Text | undefined
+  while (texts.nextNode()) {
+    const n = texts.currentNode as Text
+    if (!n.parentElement?.closest('[contenteditable=false]')) {
+      last = n
+      if (left <= n.length) break
+    }
+    left -= n.length
+  }
+  if (last) sel?.collapse(last, Math.min(Math.max(left, 0), last.length))
+  else sel?.collapse(root.querySelector('p') ?? root, 0)
+}
+
 // ───────────────────────── component ─────────────────────────
 
 export function TextEditor({
@@ -183,7 +209,9 @@ export function TextEditor({
     shown.current = key
     dirty.current = false
     caret.current = null
+    const at = document.activeElement === r ? lengthBefore(r) : undefined
     r.replaceChildren(...build(p, text, placed))
+    if (at !== undefined) caretTo(r, at)
     setEmpty(!text.trim() && !placed.length)
     setNote(null)
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,9 +225,9 @@ export function TextEditor({
     for (const f of root.current?.querySelectorAll<HTMLElement>('[data-q]') ?? []) {
       const id = f.dataset.q!
       if (!p.selections[id]) continue
-      const said = f.querySelector('.fact')
+      const phrase = f.querySelector('.fact')
       const where = f.querySelector('figcaption')
-      if (said && said.textContent !== quoted(phraseText(p, id))) said.textContent = quoted(phraseText(p, id))
+      if (phrase && phrase.textContent !== said(p, id)) phrase.textContent = said(p, id)
       if (where && where.textContent !== citation(p, id)) where.textContent = citation(p, id)
     }
   }, [p])
@@ -262,6 +290,10 @@ export function TextEditor({
     const sel = window.getSelection()!
     const at = sel.getRangeAt(0)
     at.collapse(false)
+    // Next to a figure or a footnote, never inside it.
+    const inside = (at.startContainer instanceof Element ? at.startContainer : at.startContainer.parentElement)?.closest('[data-fact],[data-note]')
+    if (inside) at.setStartAfter(inside)
+    at.collapse(true)
     at.insertNode(node)
     at.setStartAfter(node)
     at.collapse(true)
@@ -287,10 +319,13 @@ export function TextEditor({
       openNote(n)
     },
     insertFact(k) {
+      save()
       insertInline(factNode(p, k))
       touched('now')
     },
     insertPhrases(ids) {
+      // What was being written is one change and the phrase another: undoing takes out only the phrase.
+      save()
       const r = root.current!
       const at = blockAt()
       const nodes = ids.map((id) => phraseNode(p, id))
@@ -313,6 +348,7 @@ export function TextEditor({
     const act = t.closest<HTMLElement>('[data-act]')?.dataset.act
     const figure = t.closest<HTMLElement>('[data-q]')
     if (!act || !figure) return
+    save()
     if (act === 'up') figure.previousElementSibling?.before(figure)
     else if (act === 'down') figure.nextElementSibling?.after(figure)
     else figure.remove()
@@ -340,6 +376,12 @@ export function TextEditor({
           document.execCommand('styleWithCSS', false, 'false')
           onFocus?.()
         }}
+        // Undoing goes through the changes of the project: the browser does not know about the phrases and figures put
+        // here with a button, and would undo what was written before them.
+        data-undo="project"
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) save()
+        }}
         onKeyUp={remember}
         onMouseUp={remember}
         onBlur={() => {
@@ -362,14 +404,21 @@ export function TextEditor({
             note.el.title = v.trim()
             touched()
           }}
+          onLeave={save}
           onDone={(v) => {
             if (!v?.trim()) note.el.remove()
             else {
               note.el.dataset.note = v.trim()
               note.el.title = v.trim()
             }
+            const place = document.createRange()
+            if (note.el.isConnected) {
+              place.setStartAfter(note.el)
+              caret.current = place
+            }
             setNote(null)
             touched('now')
+            back()
           }}
         />
       )}
@@ -379,7 +428,7 @@ export function TextEditor({
 const NONE: Placed[] = []
 
 /** What is typed is already in the text, so leaving without “Done” loses nothing. */
-function NoteField({ text, onWrite, onDone }: { text: string; onWrite: (v: string) => void; onDone: (v?: string) => void }) {
+function NoteField({ text, onWrite, onLeave, onDone }: { text: string; onWrite: (v: string) => void; onLeave: () => void; onDone: (v?: string) => void }) {
   const [v, setV] = useState(text)
   return (
     <div className="note-edit">
@@ -388,7 +437,7 @@ function NoteField({ text, onWrite, onDone }: { text: string; onWrite: (v: strin
         <GrowingText autoFocus value={v} onChange={(x) => {
             setV(x)
             onWrite(x)
-          }} onEnter={() => onDone(v)} onEscape={() => onDone(text)} placeholder={tr('For example: the reference of a book.', 'Por ejemplo: la referencia de un libro.')} />
+          }} onBlur={onLeave} onEnter={() => onDone(v)} onEscape={() => onDone(text)} placeholder={tr('For example: the reference of a book.', 'Por ejemplo: la referencia de un libro.')} />
       </label>
       <div className="ask-buttons">
         <button className="primary small" onClick={() => onDone(v)}>

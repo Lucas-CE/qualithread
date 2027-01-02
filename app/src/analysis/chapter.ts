@@ -3,7 +3,8 @@
 // **bold**, *italic*, [^footnote] and {{fact}}, a figure of the project that is always up to date.
 
 import { locale, tr } from '../i18n.ts'
-import type { Project } from '../qdpx/model.ts'
+import type { Project, Selection } from '../qdpx/model.ts'
+import { textBetween } from '../qdpx/transcripts.ts'
 import { beliefOf, chapterOf, docLabel, findingsOf, METHOD, peopleOf, splitSources, studyOf, type Finding, type Part, type Placed } from '../store/study.ts'
 import { applyChanges, type TextChange } from '../qdpx/textEdit.ts'
 import type { Block, Run } from './office.ts'
@@ -215,10 +216,10 @@ const ORDINAL = [tr('first', 'primer'), tr('second', 'segundo'), tr('third', 'te
 export function methodDraft(p: Project): string {
   const has = (key: string) => factText(p, key) !== undefined
   const { interviews } = splitSources(p)
-  const all = interviews.length > 0 && interviews.every((s) => s.selectionIds.length > 0)
   const out: string[] = []
   const labels = has('labels') ? tr(' with {{labels}}', ' con {{labels}}') : ''
-  if (all) out.push(tr(`I read {{interviews}} and marked {{phrases}} in them${labels}.`, `Leí {{interviews}} y marqué en ellas {{phrases}}${labels}.`))
+  // Marked is what the project knows; whether all of them were read, only the person does.
+  if (interviews.length > 0 && interviews.every((s) => s.selectionIds.length > 0)) out.push(tr(`I worked with {{interviews}} and marked {{phrases}} in them${labels}.`, `Trabajé con {{interviews}} y marqué en ellas {{phrases}}${labels}.`))
   else if (has('marked')) out.push(tr(`I worked with {{interviews}} and marked {{phrases}} in {{marked}}${labels}.`, `Trabajé con {{interviews}} y marqué {{phrases}} en {{marked}}${labels}.`))
   else if (interviews.length) out.push(tr('I worked with {{interviews}}.', 'Trabajé con {{interviews}}.'))
   if (has('others')) out.push(tr('I also used {{others}}.', 'También usé {{others}}.'))
@@ -241,7 +242,23 @@ export function citation(p: Project, quoteId: string): string {
   const s = q && p.sources[q.sourceId]
   return s ? `${docLabel(s)} · ${quoteWhere(q.anchor, s.text)}` : ''
 }
-export const phraseText = (p: Project, quoteId: string): string => (p.selections[quoteId] ? quoteText(p, p.selections[quoteId]).replace(/\s+/g, ' ').trim() : '')
+export function phraseText(p: Project, quoteId: string): string {
+  const q = p.selections[quoteId]
+  return q ? (heard(p, q) || quoteText(p, q)).replace(/\s+/g, ' ').trim() : ''
+}
+/** What the transcript says in a segment marked on the audio or the video. */
+const heard = (p: Project, { anchor: a, sourceId }: Selection): string => (a.kind === 'av' ? (p.sources[sourceId]?.transcripts.map((t) => textBetween(t, a.beginMs, a.endMs)).find(Boolean) ?? '') : '')
+
+/** The phrase in quotation marks; a part of a photo or a segment with no transcript, that has no words, in brackets. */
+export function said(p: Project, quoteId: string): string {
+  const q = p.selections[quoteId]
+  if (!q) return ''
+  const text = phraseText(p, quoteId)
+  const words = q.anchor.kind === 'text' || q.anchor.kind === 'transcript' || (q.anchor.kind === 'pdf' && !/^(Region|Región) \d+( \(.*\))?$/.test(text)) || (q.anchor.kind === 'av' && !!heard(p, q))
+  if (words) return quoted(text)
+  const note = q.description?.replace(/\s+/g, ' ').trim()
+  return `[${note ? `${text}: ${note}` : text}]`
+}
 
 /** Phrases that do not fit and stay out of the text, with the reason given. */
 export const leftOut = (fs: Finding[]) => fs.flatMap((f) => f.against.filter((q) => f.reasons[q]?.trim() && !f.placed.some((x) => x.q === q)).map((q) => ({ finding: f, q, reason: f.reasons[q] })))
@@ -270,7 +287,7 @@ function textBlocks(p: Project, text: string, placed: Placed[] = []): Block[] {
   const put = (k: number, last = false) => {
     for (const x of placed) {
       if (last ? x.after < k : x.after !== k) continue
-      out.push({ t: 'quote', text: quoted(phraseText(p, x.q)) }, { t: 'source', text: citation(p, x.q) })
+      out.push({ t: 'quote', text: said(p, x.q) }, { t: 'source', text: citation(p, x.q) })
     }
   }
   ps.forEach((x, k) => {
@@ -299,7 +316,7 @@ export function chapterDoc(p: Project): Block[] {
   const out2 = leftOut(findingsOf(p))
   if (out2.length) {
     out.push({ t: 'h1', text: annexTitle() })
-    for (const x of out2) out.push({ t: 'quote', text: quoted(phraseText(p, x.q)) }, { t: 'source', text: citation(p, x.q) }, { t: 'p', text: x.reason })
+    for (const x of out2) out.push({ t: 'quote', text: said(p, x.q) }, { t: 'source', text: citation(p, x.q) }, { t: 'p', text: x.reason })
   }
   return out
 }

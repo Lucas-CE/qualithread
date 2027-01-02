@@ -6,7 +6,7 @@ import { tr } from '../../i18n.ts'
 import type { Anchor, Archive, Project, Selection, Source } from '../../qdpx/model.ts'
 import { paragraphSegments } from '../../qdpx/textEdit.ts'
 import { editableSegments, spanAt, textBetween, timeAt } from '../../qdpx/transcripts.ts'
-import { cmdCreateQuotation, cmdCreateTextQuotation, cmdDeleteSource, cmdUpdateQuotation, cmdUpdateRegion, cmdUpdateSource, combine, quotationName } from '../../store/commands.ts'
+import { cmdCreateQuotation, cmdCreateTextQuotation, cmdDeleteSource, cmdUpdateQuotation, cmdUpdateRegion, cmdUpdateSource, combine, pdfQuoteName, quotationName } from '../../store/commands.ts'
 import { cmdEditSourceText } from '../../store/correct.ts'
 import { avQuoteName, avSpanLabel, cmdDeleteTranscript, cmdEditTranscript, cmdRenameTranscript, cmdUpdateAvSpan } from '../../store/media.ts'
 import { applyOps } from '../../store/ops.ts'
@@ -611,7 +611,7 @@ const HOW_TO_MARK: Record<Source['kind'], string> = {
 
 /** Name of a new region: the PDF text it covers or, if there is none, “Region N” (N = next one in the document). */
 function regionName(d: RegionDraft, sels: Selection[]): string {
-  if (d.text) return quotationName(d.text)
+  if (d.text) return pdfQuoteName(d.text)
   const n = sels.filter((s) => s.anchor.kind === 'pdf' || s.anchor.kind === 'picture').length + 1
   return d.anchor.kind === 'pdf' ? tr(`Region ${n} (page ${d.anchor.page + 1})`, `Región ${n} (página ${d.anchor.page + 1})`) : tr(`Region ${n}`, `Región ${n}`)
 }

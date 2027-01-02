@@ -12,7 +12,7 @@ import type { Edit } from '../edit.tsx'
 import { codeColor, codesOf } from '../helpers.ts'
 import type { Go } from '../nav.ts'
 import { tr } from '../../i18n.ts'
-import { AskLine, CloseButton, day, EditableTitle, Frame, PhraseBody, statusText } from './parts.tsx'
+import { AskLine, CloseButton, day, EditableTitle, Frame, PhraseBody, statusText, useFocusBack } from './parts.tsx'
 import { TextEditor } from './TextEditor.tsx'
 
 const STAND: Record<Stand, string> = {
@@ -296,6 +296,7 @@ const SHOWN = 30
 
 /** Finds among the phrases already marked, by what they say, who says it or their labels; each click adds one. */
 function PhrasePicker({ p, exclude, onPick, onClose, onSearch }: { p: Project; exclude: string[]; onPick: (id: string) => void; onClose: () => void; onSearch: (q: string) => void }) {
+  useFocusBack()
   const [q, setQ] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const all = useMemo(() => {
@@ -324,6 +325,8 @@ function PhrasePicker({ p, exclude, onPick, onClose, onSearch }: { p: Project; e
               className="phrase-open"
               onClick={() => {
                 onPick(x.id)
+                // After the last one that matched, the rest are offered again.
+                if (hits.length === 1) setQ('')
                 field.current?.focus()
               }}
             >

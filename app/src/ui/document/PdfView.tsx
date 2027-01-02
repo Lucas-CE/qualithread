@@ -8,8 +8,9 @@ import { tr } from '../../i18n.ts'
 import type { Anchor, Archive, FileRef, Project, Selection } from '../../qdpx/model.ts'
 import { codesOf, plural, selectionColor } from '../helpers.ts'
 import { loadPdfjs, PDF_OPTIONS, pdfErrorMessage } from './pdfjs.ts'
-import { quotationName } from '../../store/commands.ts'
+import { pdfQuoteName } from '../../store/commands.ts'
 import { anchorFromRect, keepSize, namedAfterText, regionRect, textInRegion, type PdfAnchor, type PdfTextItem, type Rect } from './pdfRegions.ts'
+import { TouchMark } from './TouchMark.tsx'
 import { newRegionRect, useNewRegionKey, useRegionDraw, visiblePart, type EditMode } from './regionDraw.ts'
 import { RegionEditor } from './RegionEditor.tsx'
 
@@ -81,6 +82,7 @@ export function PdfWithRegions({
 }) {
   const loaded = usePdf(archive, file)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [armed, setArmed] = useState(false)
   const [avail, setAvail] = useState(0)
   const [zoom, setZoom] = useState(1)
   const [current, setCurrent] = useState(1)
@@ -170,7 +172,9 @@ export function PdfWithRegions({
     )
 
   const zi = ZOOMS.indexOf(zoom)
+  const byTouch = armed && !pending
   const draw = (d: RegionDraft) => {
+    setArmed(false)
     setKeyDraft(null)
     onDraw(d)
   }
@@ -230,6 +234,7 @@ export function PdfWithRegions({
           )}
         </p>
       )}
+      <TouchMark armed={byTouch} onChange={setArmed} />
       <div className="pdf-scroll" ref={scrollRef} onScroll={onScroll}>
         {avail > 0 &&
           pages.map((page, i) => (
@@ -245,6 +250,7 @@ export function PdfWithRegions({
               onPick={onPick}
               pending={pending?.page === i ? pending : undefined}
               onDraw={draw}
+              armed={byTouch}
               onEdit={onEdit}
               keyDraft={keyDraft?.page === i ? keyDraft : undefined}
               onKeyDraft={(rect) => setKeyDraft((d) => (rect && d ? { ...d, rect } : null))}
@@ -269,6 +275,7 @@ function PdfPage({
   onEdit,
   keyDraft,
   onKeyDraft,
+  armed,
 }: {
   page: PDFPageProxy
   number: number
@@ -285,6 +292,8 @@ function PdfPage({
   /** new region made with the keyboard on this page; onKeyDraft adjusts it (null: discards it) */
   keyDraft?: KeyDraft
   onKeyDraft: (rect: Rect | null) => void
+  /** a finger draws instead of scrolling */
+  armed: boolean
 }) {
   const viewport = useMemo(() => {
     const base = page.getViewport({ scale: 1 })
@@ -305,7 +314,7 @@ function PdfPage({
     }
     onDraw({ anchor, text, screen, kb })
   }
-  const { handlers, live } = useRegionDraw((r, screen) => void finishDraw(r, screen))
+  const { handlers, live } = useRegionDraw((r, screen) => void finishDraw(r, screen), armed)
   const unit = { x: viewport.scale / viewport.width, y: viewport.scale / viewport.height }
   const enterKeyDraft = (f: Rect) => {
     const r = { left: f.left * viewport.width, top: f.top * viewport.height, width: f.width * viewport.width, height: f.height * viewport.height }
@@ -326,7 +335,7 @@ function PdfPage({
       const before = textInRegion(items, old, page.view)
       if (before && namedAfterText(s.name, before)) {
         const after = textInRegion(items, anchor, page.view)
-        if (after) name = quotationName(after)
+        if (after) name = pdfQuoteName(after)
       }
     } catch {
       // no text: the name is kept
@@ -362,7 +371,7 @@ function PdfPage({
   }, [near, page, viewport, number])
 
   return (
-    <div className="pdf-page drawable" data-page={number} ref={boxRef} style={{ width: viewport.width, height: viewport.height }} {...handlers}>
+    <div className={`pdf-page drawable${armed ? ' armed' : ''}`} data-page={number} ref={boxRef} style={{ width: viewport.width, height: viewport.height }} {...handlers}>
       <canvas ref={canvasRef} style={{ width: viewport.width, height: viewport.height }} />
       {sels.map((s) => {
         const r = regionRect(s.anchor as PdfAnchor, viewport, page.view)

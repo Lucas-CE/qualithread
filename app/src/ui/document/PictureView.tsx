@@ -7,6 +7,7 @@ import type { Anchor, Project, Selection } from '../../qdpx/model.ts'
 import { codesOf, selectionColor } from '../helpers.ts'
 import type { RegionDraft } from './PdfView.tsx'
 import { keepSize, type Rect } from './pdfRegions.ts'
+import { TouchMark } from './TouchMark.tsx'
 import { newRegionRect, useNewRegionKey, useRegionDraw, visiblePart } from './regionDraw.ts'
 import { RegionEditor } from './RegionEditor.tsx'
 
@@ -31,6 +32,8 @@ export function PictureWithRegions({
 }) {
   const [size, setSize] = useState<{ w: number; h: number }>()
   const boxRef = useRef<HTMLDivElement>(null)
+  /** a finger draws instead of scrolling */
+  const [armed, setArmed] = useState(false)
   /** new region made with the keyboard, in fractions of the image (n: counter, to give it the focus each time) */
   const [keyDraft, setKeyDraft] = useState<{ rect: Rect; n: number } | null>(null)
   // Screen pixels → pixels of the original image (REFI-QDA: top left corner → bottom right). Used by dragging and by
@@ -41,6 +44,7 @@ export function PictureWithRegions({
     const kx = size.w / box.clientWidth
     const ky = size.h / box.clientHeight
     setKeyDraft(null)
+    setArmed(false)
     onDraw({
       anchor: {
         kind: 'picture',
@@ -54,7 +58,7 @@ export function PictureWithRegions({
       kb,
     })
   }
-  const { handlers, live } = useRegionDraw((r, screen) => finishDraw(r, screen))
+  const { handlers, live } = useRegionDraw((r, screen) => finishDraw(r, screen), armed && !pending)
   // N key: new region in the center of the visible part of the image (not while another one is being coded).
   useNewRegionKey(() => {
     const box = boxRef.current
@@ -80,7 +84,7 @@ export function PictureWithRegions({
   })
   return (
     <>
-      <p className="hint">
+      <p className="hint keys">
         {keyDraft ? (
           tr(
             <>
@@ -105,7 +109,8 @@ export function PictureWithRegions({
           </>
         )}
       </p>
-      <div className="picture drawable" ref={boxRef} {...handlers}>
+      <TouchMark armed={armed && !pending} onChange={setArmed} />
+      <div className={`picture drawable${armed && !pending ? ' armed' : ''}`} ref={boxRef} {...handlers}>
         <img src={url} alt="" draggable={false} onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
         {size &&
           sels.map((s) => {

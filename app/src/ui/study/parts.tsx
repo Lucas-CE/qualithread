@@ -2,7 +2,7 @@
 
 import { ChevronDown, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { citation, phraseText, quoted } from '../../analysis/chapter.ts'
+import { citation, said } from '../../analysis/chapter.ts'
 import { anchorKey } from '../../qdpx/anchors.ts'
 import type { Project, Source } from '../../qdpx/model.ts'
 import { docLabel, splitSources, statusOf, type Finding } from '../../store/study.ts'
@@ -105,7 +105,7 @@ export function PhraseBody({ p, id, extra }: { p: Project; id: string; extra?: s
   const note = p.selections[id]?.description?.trim()
   return (
     <>
-      <span className="phrase-text">{quoted(phraseText(p, id))}</span>
+      <span className="phrase-text">{said(p, id)}</span>
       <small>
         {citation(p, id)}
         {note && ` · ${tr('Your note:', 'Tu nota:')} ${note}`}
@@ -115,8 +115,40 @@ export function PhraseBody({ p, id, extra }: { p: Project; id: string; extra?: s
   )
 }
 
+/** The last button pressed and what was around it. */
+let pressed: { text: string; around: Element[] } | undefined
+document.addEventListener(
+  'click',
+  (e) => {
+    const b = (e.target as Element | null)?.closest?.('button')
+    if (!b) return
+    const around: Element[] = []
+    for (let x = b.parentElement; x && x !== document.body; x = x.parentElement) around.push(x)
+    pressed = { text: b.textContent, around }
+  },
+  true,
+)
+/** When what a button opened in its place is closed, the focus goes back to that button instead of getting lost. */
+export function useFocusBack() {
+  const [from] = useState(() => pressed)
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        if (!from || (document.activeElement && document.activeElement !== document.body)) return
+        for (const x of from.around) {
+          if (!x.isConnected) continue
+          const b = [...x.querySelectorAll('button')].find((y) => y.textContent === from.text)
+          if (b) return b.focus({ preventScroll: true })
+        }
+      })
+    },
+    [from],
+  )
+}
+
 /** One-line question with its button: Enter accepts, Esc cancels. The text grows with what is written. */
 export function AskLine({ label, placeholder, cta, initial = '', onDone, onCancel }: { label: string; placeholder?: string; cta: string; initial?: string; onDone: (text: string) => void; onCancel?: () => void }) {
+  useFocusBack()
   const [text, setText] = useState(initial)
   return (
     <form

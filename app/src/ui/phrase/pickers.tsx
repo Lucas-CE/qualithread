@@ -7,7 +7,7 @@ import type { Code, Project, Source } from '../../qdpx/model.ts'
 import { findingsOf, type Stance } from '../../store/study.ts'
 import { codeColor, codePath, codesOf } from '../helpers.ts'
 import { locale, tr } from '../../i18n.ts'
-import { AskLine } from '../study/parts.tsx'
+import { AskLine, useFocusBack } from '../study/parts.tsx'
 
 /** How many labels are offered when none has been used in this document yet. */
 const FIRST = 7
@@ -39,6 +39,7 @@ export function LabelPicker({
   onEscape: () => void
   focus?: boolean
 }) {
+  useFocusBack()
   const [q, setQ] = useState('')
   const [i, setI] = useState(-1)
   const [all, setAll] = useState(false)
@@ -50,7 +51,7 @@ export function LabelPicker({
       .filter((c) => c.isCodable && !exclude.includes(c.id))
       .sort((a, b) => a.name.localeCompare(b.name, locale))
     if (needle) {
-      const starts = (c: Code) => Number(fold(c.name).startsWith(needle))
+      const starts = (c: Code) => (fold(c.name) === needle ? 2 : Number(fold(c.name).startsWith(needle)))
       return { options: free.filter((c) => fold(c.name).includes(needle)).sort((a, b) => starts(b) - starts(a)).slice(0, 40), hidden: 0 }
     }
     const first = [...labelsIn(p, source), ...recent.map((id) => p.codes[id])].filter((c, k, list) => c && list.indexOf(c) === k && free.includes(c))
@@ -60,16 +61,18 @@ export function LabelPicker({
   }, [p, source, exclude, recent, needle, all])
 
   const canCreate = !!needle && !Object.values(p.codes).some((c) => fold(c.name) === needle)
-  const total = options.length + (canCreate ? 1 : 0)
-  // Typing a name leaves the first match ready; with nothing typed, Enter must not choose a label by accident.
+  const first = canCreate ? 1 : 0
+  const total = options.length + first
+  // Enter does what was typed: that label or, if there is none with that name, a new one (it goes first). A label that
+  // only looks like it has to be chosen. With nothing typed, Enter must not choose one by accident.
   const sel = Math.min(i < 0 && needle ? 0 : i, total - 1)
   useEffect(() => {
     box.current?.querySelector('.opt.on')?.scrollIntoView({ block: 'nearest' })
   }, [sel])
 
   const choose = (k: number) => {
-    if (k >= 0 && k < options.length) onPick(options[k].id)
-    else if (canCreate && k === options.length) onCreate(q.trim())
+    if (canCreate && k === 0) onCreate(q.trim())
+    else if (k >= first && k < total) onPick(options[k - first].id)
   }
 
   return (
@@ -101,9 +104,17 @@ export function LabelPicker({
         }}
       />
       <ul className="opts">
+        {canCreate && (
+          <li>
+            <button className={`opt create${sel === 0 ? ' on' : ''}`} onClick={() => onCreate(q.trim())}>
+              <Plus size={14} />
+              <span>{tr(`Create “${q.trim()}”`, `Crear «${q.trim()}»`)}</span>
+            </button>
+          </li>
+        )}
         {options.map((c, k) => (
           <li key={c.id}>
-            <button className={`opt${k === sel ? ' on' : ''}`} title={codePath(p, c) || undefined} onClick={() => onPick(c.id)}>
+            <button className={`opt${k + first === sel ? ' on' : ''}`} title={codePath(p, c) || undefined} onClick={() => onPick(c.id)}>
               <span className="dot" style={{ ['--c' as string]: codeColor(c) }} />
               <span>
                 {c.name}
@@ -112,14 +123,6 @@ export function LabelPicker({
             </button>
           </li>
         ))}
-        {canCreate && (
-          <li>
-            <button className={`opt create${sel === options.length ? ' on' : ''}`} onClick={() => onCreate(q.trim())}>
-              <Plus size={14} />
-              <span>{tr(`Create “${q.trim()}”`, `Crear «${q.trim()}»`)}</span>
-            </button>
-          </li>
-        )}
       </ul>
       {hidden > 0 && !needle && (
         <button className="lk-btn" onClick={() => setAll(true)}>

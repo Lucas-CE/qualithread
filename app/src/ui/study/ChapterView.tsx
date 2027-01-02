@@ -1,8 +1,8 @@
 // Write: the findings as a chapter, in the order the person wants, on a page that is later saved as Word.
 
-import { Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { annexTitle, citation, FACT_LABEL, factText, leftOut, methodText, phraseText, quoted } from '../../analysis/chapter.ts'
+import { ChevronDown, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
+import { annexTitle, citation, FACT_LABEL, factText, leftOut, methodText, said } from '../../analysis/chapter.ts'
 import type { Project } from '../../qdpx/model.ts'
 import { chapterOf, cmdAddSection, cmdDeleteStudyNote, cmdSetOrder, cmdUpdateFinding, cmdWriteSection, findingsOf, METHOD, methodTitle, pendingAgainst, peopleOf, statusOf, type Finding, type Part } from '../../store/study.ts'
 import { MoreMenu } from '../document/MoreMenu.tsx'
@@ -59,12 +59,31 @@ export function ChapterView({ p, go, edit, part }: { p: Project; go: Go; edit: E
   }
   const annex = leftOut(findings)
 
+  const sideOf = (x: Part) =>
+    x.kind === 'finding' ? (
+      <FindingPhrases key={x.id} p={p} f={x.finding} edit={edit} go={go} place={(ids) => editors.current.get(x.id)?.insertPhrases(ids)} />
+    ) : (
+      <Facts p={p} put={(key) => editors.current.get(x.id)?.insertFact(key)} />
+    )
+  /** In a narrow window what goes at the side opens under its own part: below everything it would not be clear whose it is. */
+  const narrow = useNarrow()
+  const [opened, setOpened] = useState<string>()
+  const under = (x: Part) =>
+    narrow && (
+      <div className="part-side">
+        <button className="lk-btn strong" aria-expanded={opened === x.id} onClick={() => setOpened(opened === x.id ? undefined : x.id)}>
+          {x.kind === 'finding' ? tr('Phrases of this finding', 'Frases de este hallazgo') : tr('Figures from your project', 'Datos de tu proyecto')} <ChevronDown size={15} />
+        </button>
+        {opened === x.id && <div className="part-side-box">{sideOf(x)}</div>}
+      </div>
+    )
+
   return (
     <Frame
       className="desk"
       left={<Outline p={p} parts={parts} number={number} activeId={active.id} edit={edit} onOpen={open} />}
       leftLabel={tr('Your chapter', 'Tu capítulo')}
-      right={active.kind === 'finding' ? <FindingPhrases key={active.id} p={p} f={active.finding} edit={edit} go={go} place={(ids) => editors.current.get(active.id)?.insertPhrases(ids)} /> : <Facts p={p} put={(key) => editors.current.get(active.id)?.insertFact(key)} />}
+      right={narrow ? undefined : sideOf(active)}
     >
       <div className="paper" ref={paper}>
         <FormatBar editor={() => editors.current.get(active.id)} />
@@ -86,6 +105,7 @@ export function ChapterView({ p, go, edit, part }: { p: Project; go: Go; edit: E
                   onFocus={() => setActive(x.id)}
                   onChange={(explanation, placed) => edit.run(cmdUpdateFinding(p, x.id, { explanation, placed }))}
                 />
+                {under(x)}
               </>
             ) : (
               <>
@@ -104,6 +124,7 @@ export function ChapterView({ p, go, edit, part }: { p: Project; go: Go; edit: E
                   onFocus={() => setActive(x.id)}
                   onChange={(text) => edit.run(cmdWriteSection(p, ctx, x.id, { text }))}
                 />
+                {under(x)}
               </>
             )}
           </section>
@@ -121,7 +142,7 @@ export function ChapterView({ p, go, edit, part }: { p: Project; go: Go; edit: E
             <h2>{annexTitle()}</h2>
             {annex.map((x) => (
               <div key={`${x.finding.id}-${x.q}`}>
-                <p>{quoted(phraseText(p, x.q))}</p>
+                <p>{said(p, x.q)}</p>
                 <small>
                   {citation(p, x.q)} · {x.reason}
                 </small>
@@ -131,6 +152,18 @@ export function ChapterView({ p, go, edit, part }: { p: Project; go: Go; edit: E
         )}
       </div>
     </Frame>
+  )
+}
+
+const NARROW = '(max-width: 1020px)'
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const m = window.matchMedia(NARROW)
+      m.addEventListener('change', changed)
+      return () => m.removeEventListener('change', changed)
+    },
+    () => window.matchMedia(NARROW).matches,
   )
 }
 
@@ -282,7 +315,7 @@ function FindingPhrases({ p, f, edit, go, place }: { p: Project; f: Finding; edi
           : tr(`${pending.length} phrases that do not fit are still out of the text: ${whose}.`, `${pending.length} frases que no calzan siguen fuera del texto: ${whose}.`)}
         {asking ? (
           <div className="why-not">
-            <p className="phrase-copy">{quoted(phraseText(p, first))}</p>
+            <p className="phrase-copy">{said(p, first)}</p>
             <AskLine
               key={first}
               label={tr('Why does it not go in the text?', '¿Por qué no va en el texto?')}
@@ -327,16 +360,34 @@ function FindingPhrases({ p, f, edit, go, place }: { p: Project; f: Finding; edi
           const name = people.get(sid)
           return (
             <li key={sid}>
-              <div title={out.map((id) => quoted(phraseText(p, id))).join('\n')}>
+              <div title={out.map((id) => said(p, id)).join('\n')}>
                 <span>{ids.length > 1 ? tr(`${name}, ${ids.length} phrases`, `${name}, ${ids.length} frases`) : name}</span>
                 {out.length === 0 ? (
                   <span className="stand none">{tr('In the text', 'En el texto')}</span>
                 ) : (
                   <button className="lk-btn strong" aria-label={tr(`Put in the text: ${name}`, `Poner en el texto: ${name}`)} onClick={() => place(out)}>
-                    {out.length < ids.length ? tr(`Add ${out.length} more`, `Poner ${out.length} más`) : tr('Put in', 'Poner')}
+                    {ids.length === 1 ? tr('Put in', 'Poner') : out.length < ids.length ? tr('Put in the rest', 'Poner el resto') : tr('Put in all', 'Poner todas')}
                   </button>
                 )}
               </div>
+              {ids.length > 1 && out.length > 0 && (
+                <ul className="each">
+                  {ids.map((id) => (
+                    <li key={id}>
+                      <span className="clip-2" title={said(p, id)}>
+                        {said(p, id)}
+                      </span>
+                      {inText.has(id) ? (
+                        <span className="stand none">{tr('In the text', 'En el texto')}</span>
+                      ) : (
+                        <button className="lk-btn strong" aria-label={tr(`Put in the text: ${said(p, id)}`, `Poner en el texto: ${said(p, id)}`)} onClick={() => place([id])}>
+                          {tr('Put in', 'Poner')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           )
         })}

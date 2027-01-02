@@ -62,6 +62,9 @@ function init(): Promise<unknown> {
 const dbName = (id: string) => `/p-${id}.sqlite3`
 const idOf = (name: string) => name.replace(/^\/p-/, '').replace(/\.sqlite3$/, '')
 
+/** Databases of the projects open for editing: the list reads them, but never closes them. */
+const inUse = new Set<string>()
+
 class WorkerDb implements Db {
   private name: string
   constructor(name: string) {
@@ -74,6 +77,7 @@ class WorkerDb implements Db {
     await call('batch', { name: this.name, stmts })
   }
   async close(): Promise<void> {
+    inUse.delete(this.name)
     await call('close', { name: this.name })
   }
 }
@@ -191,6 +195,7 @@ export interface OpenProject {
 }
 
 async function opened(id: string, db: Db, project: Project, base: Archive): Promise<OpenProject> {
+  inUse.add(dbName(id))
   const archive = await projectArchive(id, base)
   return { id, db, project: withNumbers(project).project, archive, storeFile: (name, bytes) => archive.store(name, bytes) }
 }
@@ -217,7 +222,7 @@ async function readProjects(): Promise<StoredProjectInfo[]> {
     try {
       const db = await openDb(id)
       const info = await readInfo(db)
-      await db.close()
+      if (!inUse.has(name)) await db.close()
       if (info) out.push({ ...info, id })
     } catch (e) {
       console.warn(tr('Could not read', 'No se pudo leer'), name, e)
@@ -266,6 +271,7 @@ async function readProject(id: string): Promise<OpenProject> {
 
 export async function deleteProject(id: string): Promise<void> {
   await init()
+  inUse.delete(dbName(id))
   await call('delete', { name: dbName(id) })
   await removeOriginal(id)
 }

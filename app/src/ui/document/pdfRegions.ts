@@ -98,13 +98,15 @@ export function textInRegion(items: PdfTextItem[], a: PdfAnchor, view: number[])
   const rx2 = a.x2 + ox
   const ry1 = a.y1 + oy
   const ry2 = a.y2 + oy
-  const hits: { x: number; y: number; text: string }[] = []
+  const hits: Hit[] = []
+  /** text of the page with where it starts and ends, to know whether a line goes on outside the region */
+  const line = items.filter((it) => it.str.trim()).map((it) => ({ x1: it.transform[4], x2: it.transform[4] + it.width, y: it.transform[5], h: it.height }))
   for (const it of items) {
     if (!it.str.trim()) continue
     const [ta, tb, tc, td, e, f] = it.transform
     if (Math.abs(tb) > 1e-6 || Math.abs(tc) > 1e-6 || ta <= 0 || td <= 0) {
       // Rotated or mirrored text: it is included whole if its origin falls inside.
-      if (e >= rx1 && e <= rx2 && f >= ry1 && f <= ry2) hits.push({ x: e, y: f, text: it.str })
+      if (e >= rx1 && e <= rx2 && f >= ry1 && f <= ry2) hits.push({ x: e, y: f, text: it.str, before: false, after: false })
       continue
     }
     const mid = f + it.height * 0.35 // center of the lowercase letters
@@ -142,15 +144,39 @@ export function textInRegion(items: PdfTextItem[], a: PdfAnchor, view: number[])
     i0 = fixEdge(i0, -1)
     i1 = fixEdge(i1, 1)
     const text = chars.slice(i0, i1).join('').trim()
-    if (text) hits.push({ x: starts[i0] ?? e, y: f, text })
+    if (!text) continue
+    // A piece of the same line counts if it is next to it, not if it is another column.
+    const beside = (gap: (o: (typeof line)[number]) => number) => line.some((o) => Math.abs(o.y - f) <= 2 && gap(o) > -1 && gap(o) < it.height)
+    hits.push({
+      x: starts[i0] ?? e,
+      y: f,
+      text,
+      before: chars.slice(0, i0).some(isWordChar) || (i0 === 0 && beside((o) => e - o.x2)),
+      after: chars.slice(i1).some(isWordChar) || (i1 === chars.length && beside((o) => o.x1 - (e + it.width))),
+    })
   }
   // Reading order: top to bottom and left to right.
   hits.sort((p, q) => (Math.abs(p.y - q.y) > 2 ? q.y - p.y : p.x - q.x))
+  // Where the region leaves out the end of a line (or the beginning of the next one) nobody said those words together.
   return hits
-    .map((h) => h.text)
+    .map((h, i) => {
+      const last = hits[i - 1]
+      return last && Math.abs(last.y - h.y) > 2 && (last.after || h.before) ? `${CUT} ${h.text}` : h.text
+    })
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** What is missing in the middle of a quote. */
+const CUT = '[…]'
+interface Hit {
+  x: number
+  y: number
+  text: string
+  /** the line goes on outside the region, to the left or to the right */
+  before: boolean
+  after: boolean
 }
 
 const looseText = (t: string) => t.toLocaleLowerCase(locale).replace(/[^\p{L}\p{N}]+/gu, '')

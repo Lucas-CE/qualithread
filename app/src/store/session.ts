@@ -107,7 +107,7 @@ export function useSession(db: Db, initial: Project): Session {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      if (el && !el.closest?.('[data-undo=project]') && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
       const mod = e.metaKey || e.ctrlKey
       if (!mod) return
       const k = e.key.toLowerCase()

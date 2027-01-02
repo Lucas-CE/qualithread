@@ -20,9 +20,9 @@ const rectOf = (ax: number, ay: number, bx: number, by: number): Rect => ({
 /**
  * Returns the handlers for the container element and the rectangle being drawn (in px of the container). On release it
  * calls onDone with the final rectangle, in px of the container, and with its position in the window (to place the
- * code toolbar).
+ * code toolbar). `touch`: a finger draws too.
  */
-export function useRegionDraw(onDone: (r: Rect, screen: DOMRect) => void) {
+export function useRegionDraw(onDone: (r: Rect, screen: DOMRect) => void, touch = false) {
   const start = useRef<Start | null>(null)
   const [live, setLive] = useState<Rect | null>(null)
 
@@ -33,7 +33,7 @@ export function useRegionDraw(onDone: (r: Rect, screen: DOMRect) => void) {
 
   const handlers = {
     onPointerDown(e: PointerEvent<HTMLElement>) {
-      if (e.button !== 0 || e.pointerType === 'touch') return // on touch screens, dragging scrolls
+      if (e.button !== 0 || (e.pointerType === 'touch' && !touch)) return // a finger scrolls, unless the person asked to mark
       const b = e.currentTarget.getBoundingClientRect()
       start.current = { x: e.clientX - b.left, y: e.clientY - b.top, id: e.pointerId, el: e.currentTarget, dragging: false }
     },

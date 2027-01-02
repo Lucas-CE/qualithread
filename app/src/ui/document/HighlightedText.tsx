@@ -180,9 +180,41 @@ export function HighlightedText({
     )
   }
 
+  /** With the keyboard: ↑↓ choose a paragraph, Shift + ← → trim it (the browser does it) and Enter marks it. */
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const r = root.current
+    const sel = window.getSelection()
+    if (!r || !sel || e.target !== r || e.ctrlKey || e.metaKey || e.altKey) return
+    const own = !!sel.anchorNode && r.contains(sel.anchorNode) && !sel.isCollapsed
+    if (e.key === 'Enter' && own) {
+      e.preventDefault()
+      read.current()
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.shiftKey) {
+      e.preventDefault()
+      const all = [...r.querySelectorAll<HTMLElement>('.para:not(.blank)')]
+      const top = (scrollParent(r)?.getBoundingClientRect().top ?? 0) + 8
+      const now = own ? all.findIndex((x) => x.contains(sel.anchorNode)) : -1
+      const to = now < 0 ? all.findIndex((x) => x.getBoundingClientRect().bottom > top) : now + (e.key === 'ArrowDown' ? 1 : -1)
+      const next = all[Math.max(0, Math.min(to, all.length - 1))]
+      const first = next?.querySelector('[data-start]')?.firstChild
+      const last = [...(next?.querySelectorAll('[data-start]') ?? [])].at(-1)?.firstChild
+      if (!first || !last) return
+      sel.setBaseAndExtent(first, 0, last, last.textContent?.length ?? 0)
+      next.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
   let k = 0
   return (
     <div
+      {...(onSelectText
+        ? {
+            tabIndex: 0,
+            role: 'group',
+            'aria-label': tr('Text. Up and down arrows: choose a paragraph. Shift and left or right: trim it. Enter: mark it.', 'Texto. Flechas arriba y abajo: elegir un párrafo. Mayúscula con izquierda o derecha: recortarlo. Enter: marcarlo.'),
+            onKeyDown,
+          }
+        : {})}
       className={`doc-text${onSelectText ? ' selectable' : ''}${numbered ? ' numbered' : ''}`}
       ref={root}
       // Wait for the browser to finish updating the selection (double click, etc.).

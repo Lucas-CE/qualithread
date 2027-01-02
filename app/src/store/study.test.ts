@@ -140,6 +140,9 @@ describe('interviews and people', () => {
     const t = setup()
     expect(docLabel(t.s)).toBe('Ana, Ciencias')
     expect([docLabel({ name: 'Interview 3: Rosa.txt' }), docLabel({ name: 'Entrevista 2' }), docLabel({ name: '2026 report.pdf' })]).toEqual(['Rosa', 'Entrevista 2', '2026 report'])
+    const same = ['Entrevista_1.txt', 'Entrevista_con_una_persona.txt', 'Interviewer notes.txt', 'Entrevista 2 - 2026.docx']
+    expect(same.map((name) => docLabel({ name }))).toEqual(same.map((n) => n.replace(/\.\w+$/, '')))
+    expect(['Entrevista_3_Rosa.txt', 'Entrevista 4 Ana.docx', 'Entrevista: Luis', 'Entrevista n° 5 – Eva, 40'].map((name) => docLabel({ name }))).toEqual(['Rosa', 'Ana', 'Luis', 'Eva, 40'])
     expect([...askingSpeakers(t.s)]).toEqual(['P'])
     expect([...peopleOf(t.p).values()]).toEqual(['Ana'])
     const demo = splitSources(buildDemoProject('es'))

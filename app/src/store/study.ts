@@ -461,7 +461,9 @@ export function swapStudyTexts(description: string | undefined, swap: (s: string
 /** “Interview 03 — Rosa, rural primary.docx” → “Rosa, rural primary”. */
 export function docLabel(s: Pick<Source, 'name'>): string {
   const bare = s.name.replace(/\.(docx?|odt|rtf|txt|md|pdf|mp3|m4a|wav|ogg|mp4|mov|webm|jpe?g|png|gif|webp)$/i, '').trim()
-  return bare.replace(/^(entrevista|interview)\s*(n[º°.]?\s*)?\d*\s*[-–—:_.]+\s*(?=\S)/i, '').trim() || bare || s.name
+  // “Interview 3 - Rosa”, “Entrevista_3_Rosa”, “Interview: Rosa”; but not “Entrevista_1” or “Entrevista_con_una_madre”.
+  const rest = /^(?:entrevista|interview)[\s_]*(?:(?:n[º°.]?\s*)?\d+\s*[-–—:_.\s]+|\s*[-–—:]+)\s*(.*\p{L}.*)$/iu.exec(bare)?.[1]
+  return rest?.trim() || bare || s.name
 }
 
 /** Speaker labels that ask (“P:”, “Interviewer:”): more than half of their turns are questions. */
