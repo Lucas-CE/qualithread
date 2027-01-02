@@ -59,10 +59,10 @@ export function CodeSuggestions({ p, text, onPick }: { p: Project; text: string;
             localStorage.removeItem(SUGGEST_OFF)
             setOn(true)
           }}
-          title={tr('Suggest codes based on similar quotes you have already coded', 'Proponer códigos según las citas parecidas que ya codificaste')}
+          title={tr('Suggest labels from similar phrases you have already marked', 'Proponer etiquetas según las frases parecidas que ya marcaste')}
         >
           <Sparkles size={13} />
-          {tr('Suggest codes', 'Sugerir códigos')}
+          {tr('Suggest labels', 'Sugerir etiquetas')}
         </button>
       </div>
     )
@@ -82,7 +82,7 @@ export function CodeSuggestions({ p, text, onPick }: { p: Project; text: string;
           {state.progress?.phase === 'download'
             ? tr(`Preparing suggestions… ${Math.round((100 * state.progress.loaded) / Math.max(1, state.progress.total))}%`, `Preparando las sugerencias… ${Math.round((100 * state.progress.loaded) / Math.max(1, state.progress.total))}%`)
             : state.progress?.phase === 'vectors' && state.progress.total > 20
-              ? tr(`Reading your quotes… ${state.progress.done} of ${state.progress.total}`, `Leyendo tus citas… ${state.progress.done} de ${state.progress.total}`)
+              ? tr(`Reading your phrases… ${state.progress.done} of ${state.progress.total}`, `Leyendo tus frases… ${state.progress.done} de ${state.progress.total}`)
               : tr('Comparing…', 'Comparando…')}
         </span>
       ) : state.kind === 'error' ? (
@@ -90,7 +90,7 @@ export function CodeSuggestions({ p, text, onPick }: { p: Project; text: string;
           {tr('Suggestions are not available right now (no internet?).', 'Las sugerencias no están disponibles ahora (¿sin internet?).')}
         </span>
       ) : state.kind === 'ready' && state.list.length === 0 ? (
-        <span className="muted small">{tr('No quote is similar enough.', 'Ninguna cita se parece lo suficiente.')}</span>
+        <span className="muted small">{tr('No phrase is similar enough.', 'Ninguna frase se parece lo suficiente.')}</span>
       ) : state.kind === 'ready' ? (
         state.list.map((s) => {
           const code = p.codes[s.codeId]

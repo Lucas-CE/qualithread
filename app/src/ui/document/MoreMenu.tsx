@@ -1,6 +1,6 @@
 // “⋯” menu for rare or destructive actions (correct, delete): out of sight until asked for.
 
-import { MoreHorizontal, type LucideIcon } from 'lucide-react'
+import { ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 export interface MoreItem {
@@ -9,10 +9,15 @@ export interface MoreItem {
   /** short explanation under the name */
   hint?: string
   danger?: boolean
+  /** a line above it separates it from the previous ones */
+  separated?: boolean
+  /** it is where the person is now */
+  current?: boolean
   onSelect: () => void
 }
 
-export function MoreMenu({ label, items }: { label: string; items: MoreItem[] }) {
+/** text: shows a word with an arrow instead of the three dots. */
+export function MoreMenu({ label, items, text, on }: { label: string; items: MoreItem[]; text?: string; on?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -53,14 +58,20 @@ export function MoreMenu({ label, items }: { label: string; items: MoreItem[] })
     <div className="more-menu" ref={ref}>
       <button
         ref={btnRef}
-        className="icon-btn more-btn"
+        className={text ? `more-text-btn${on ? ' on' : ''}` : 'icon-btn more-btn'}
         aria-label={label}
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <MoreHorizontal size={16} />
+        {text ? (
+          <>
+            <span>{text}</span> <ChevronDown size={14} />
+          </>
+        ) : (
+          <MoreHorizontal size={16} />
+        )}
       </button>
       {open && (
         <div className="more-pop" role="menu" aria-label={label} ref={listRef} onKeyDown={onKey}>
@@ -68,7 +79,8 @@ export function MoreMenu({ label, items }: { label: string; items: MoreItem[] })
             <button
               key={it.label}
               role="menuitem"
-              className={`more-item${it.danger ? ' is-danger' : ''}`}
+              aria-current={it.current || undefined}
+              className={`more-item${it.danger ? ' is-danger' : ''}${it.separated ? ' is-separated' : ''}${it.current ? ' is-current' : ''}`}
               onClick={() => {
                 close(false)
                 it.onSelect()

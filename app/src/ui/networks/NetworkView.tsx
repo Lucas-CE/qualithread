@@ -2,6 +2,7 @@
 // Dragging a node moves it; dragging from its ● dot to another node relates them; double click opens it.
 // Drag the background to pan; the wheel (or two fingers) pans and ⌘/Ctrl + wheel (or pinching) zooms.
 
+import { plainNotes } from '../../store/study.ts'
 import { Plus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { tr } from '../../i18n.ts'
@@ -221,7 +222,7 @@ export function NetworkView({ p, graphId, byCode, go, edit }: { p: Project; grap
     edit.run(cmdAddToGraph(p, graphId, ids, at))
   }
   const present = new Set(nodes.map((n) => n.representedId))
-  const memos = Object.values(p.notes).filter((n) => !present.has(n.id))
+  const memos = plainNotes(p).filter((n) => !present.has(n.id))
   const docs = p.sourceOrder.map((id) => p.sources[id]).filter((s) => !present.has(s.id))
 
   const zoom = (f: number) => {

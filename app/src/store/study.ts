@@ -127,6 +127,9 @@ const DESCRIBE: Record<StudyNoteData['kind'], string> = {
 }
 const describe = (d: StudyNoteData) => `${DESCRIBE[d.kind]}\n${MARK}${JSON.stringify(d)}`
 
+/** The same memo with other study data (the example project writes its dates this way). */
+export const withStudyData = (note: Note, data: StudyNoteData): Note => ({ ...note, description: describe(data) })
+
 /** Memos written by hand: without the question, the findings and the parts of the chapter. */
 export function plainNotes(p: Project): Note[] {
   return Object.values(p.notes).filter((n) => !studyData(n))
@@ -212,7 +215,7 @@ export type FindingStatus = 'unexplained' | 'against' | 'review' | 'done'
 export function statusOf(f: Finding): FindingStatus {
   if (!f.explanation.trim()) return 'unexplained'
   if (f.reviewed) return 'done'
-  return f.against.length ? 'against' : 'review'
+  return pendingAgainst(f).length ? 'against' : 'review'
 }
 
 // ───────────────────────── commands ─────────────────────────
@@ -360,13 +363,13 @@ export function cmdSetStance(p: Project, id: string, quoteIds: string[], stance:
 }
 
 /** Saves the text of a part of the chapter; the method memo is created the first time it is edited. */
-export function cmdWriteSection(p: Project, ctx: Ctx, id: string, patch: { title?: string; text?: string }): Command | null {
+export function cmdWriteSection(p: Project, ctx: Ctx, id: string, patch: { title?: string; text: string }): Command | null {
   const part = chapterOf(p).find((x) => x.id === id)
   if (!part || part.kind === 'finding') return null
   const title = patch.title?.replace(/\s+/g, ' ').trim() || undefined
   if (part.note) return change(part.note, tr(`Write: ${title ?? part.note.name}`, `Escribir: ${title ?? part.note.name}`), { name: title, text: patch.text })
   const name = title ?? methodTitle()
-  return create(ctx, tr(`Write: ${name}`, `Escribir: ${name}`), name, patch.text ?? '', { kind: 'section', role: 'method' })
+  return create(ctx, tr(`Write: ${name}`, `Escribir: ${name}`), name, patch.text, { kind: 'section', role: 'method' })
 }
 export const methodTitle = () => tr('How I did the analysis', 'Cómo hice el análisis')
 

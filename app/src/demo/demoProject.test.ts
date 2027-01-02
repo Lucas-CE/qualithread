@@ -8,6 +8,8 @@ import { importRefiQda } from '../qdpx/import.ts'
 import type { Project } from '../qdpx/model.ts'
 import { hasXsdValidator, validateXsd } from '../store/testkit.ts'
 import { DEMO_NAME, DEMO_NAMES, isDemoName } from './demoName.ts'
+import { chapterDoc, factText } from '../analysis/chapter.ts'
+import { findingsOf, pendingAgainst, questionOf, statusOf, studyOf, subquestionsOf } from '../store/study.ts'
 import { buildDemoProject, DEMO_MEDIA, demoQdpx } from './demoProject.ts'
 
 const load = async (f: string) => new Uint8Array(readFileSync(join(import.meta.dirname, '../../public/demo', f)))
@@ -42,6 +44,19 @@ describe.each(LANGS)('example project (%s)', (language) => {
     expect(Object.values(p.graphs)[0].edges.length).toBe(7)
   })
 
+  it('has a study in progress: a question that changed and findings in different states', () => {
+    const p = buildDemoProject(language)
+    expect(studyOf(p)!.data.versions.length).toBe(2)
+    expect(subquestionsOf(p).length).toBe(3)
+    const findings = findingsOf(p)
+    expect(findings.map(statusOf)).toEqual(['against', 'review', 'unexplained'])
+    expect(findings.map((f) => [f.support.length, f.against.length, f.placed.length])).toEqual([[3, 3, 2], [4, 1, 2], [4, 0, 0]])
+    expect(pendingAgainst(findings[0]).length).toBe(2)
+    expect(factText(p, 'phrases')).toMatch(/^60 /)
+    expect(factText(p, 'labels')).toMatch(/^11 /)
+    expect(JSON.stringify(chapterDoc(p))).not.toContain('{{')
+  })
+
   it('opens the same way as an imported .qdpx, with the PDF and the picture inside and no error warnings', async () => {
     const bytes = await demoQdpx(load, language)
     if (hasXsdValidator) expect(validateXsd(await (await JSZip.loadAsync(bytes)).file('project.qde')!.async('string'), 'Project.xsd')).toBe('')
@@ -49,6 +64,9 @@ describe.each(LANGS)('example project (%s)', (language) => {
     expect(project.name).toBe(NAMES[language])
     expect(project.report.warnings.filter((w) => w.level === 'error')).toEqual([])
     expect(project.report.verification.mismatched).toBe(0)
+    const built = buildDemoProject(language)
+    expect(questionOf(project)).toBe(questionOf(built))
+    expect(findingsOf(project).map((f) => [f.claim, f.versions, f.support.length, f.against.length, f.placed.length])).toEqual(findingsOf(built).map((f) => [f.claim, f.versions, f.support.length, f.against.length, f.placed.length]))
     const media = Object.values(project.sources).filter((s) => s.kind === 'pdf' || s.kind === 'picture')
     expect(media.length).toBe(2)
     for (const s of media) {

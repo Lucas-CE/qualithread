@@ -1,6 +1,7 @@
 // Project overview: name and description, figures, next steps, the most used codes and, if it was imported,
 // the import report.
 
+import { plainNotes } from '../store/study.ts'
 import { ArrowRight, ArrowRightLeft, Check } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { onePerPassage } from '../analysis/passages.ts'
@@ -50,7 +51,7 @@ export function Overview({
   const steps = [
     { done: docs.length > 0, text: tr('Add your interviews or documents', 'Agrega tus entrevistas o documentos'), action: () => go({ tab: 'documentos', add: true }), cta: tr('Add documents', 'Agregar documentos') },
     { done: coded > 0, text: tr('Select passages and code them', 'Selecciona fragmentos y codifícalos'), action: () => go({ tab: 'documentos' }), cta: tr('Go to documents', 'Ir a los documentos') },
-    { done: Object.keys(p.notes).length > 0, text: tr('Write memos with your ideas as you analyze', 'Escribe memos con tus ideas mientras analizas'), action: () => go({ tab: 'memos' }), cta: tr('Go to memos', 'Ir a memos') },
+    { done: plainNotes(p).length > 0, text: tr('Write memos with your ideas as you analyze', 'Escribe memos con tus ideas mientras analizas'), action: () => go({ tab: 'memos' }), cta: tr('Go to memos', 'Ir a memos') },
     { done: false, text: tr('Compare codes across documents and groups', 'Compara códigos entre documentos y grupos'), action: () => go({ tab: 'analisis', view: 'tabla' }), cta: tr('Open analysis', 'Abrir el análisis') },
     { done: false, text: tr('Export reports to Word or Excel', 'Exporta informes a Word o Excel'), action: () => go({ tab: 'analisis', view: 'informes' }), cta: tr('See reports', 'Ver informes') },
   ]
@@ -98,7 +99,7 @@ export function Overview({
         {stat(docs.length, tr('Documents', 'Documentos'), () => go({ tab: 'documentos' }))}
         {stat(quotes.length, tr('Quotes', 'Citas'), () => go({ tab: 'analisis', view: 'citas' }))}
         {stat(Object.keys(p.codes).length, tr('Codes', 'Códigos'), () => go({ tab: 'codigos' }))}
-        {stat(Object.keys(p.notes).length, 'Memos', () => go({ tab: 'memos' }))}
+        {stat(plainNotes(p).length, 'Memos', () => go({ tab: 'memos' }))}
         {stat(Object.keys(p.sets).length, tr('Groups', 'Grupos'), () => go({ tab: 'grupos' }))}
       </section>
 

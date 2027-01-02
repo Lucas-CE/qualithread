@@ -1,6 +1,7 @@
 // Contents of the reports (what goes in each Word or Excel file). The numbers come from query.ts, the same ones
 // shown on screen.
 
+import { plainNotes } from '../store/study.ts'
 import { locale, tr } from '../i18n.ts'
 import type { Project, Selection } from '../qdpx/model.ts'
 import { coderName, coderOf, SIN_AUTOR } from './agreement.ts'
@@ -228,7 +229,7 @@ export function coocSheet(m: CoMatrix, coefficient: boolean): Sheet {
 // ───────────────────────── memos ─────────────────────────
 
 export function memosDoc(p: Project): Block[] {
-  const notes = Object.values(p.notes)
+  const notes = plainNotes(p)
   const ref = quoteRefs(p)
   const aboutQuote = (id: string) => {
     const q = p.selections[id]

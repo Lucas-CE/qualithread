@@ -1,8 +1,8 @@
-// Shared pieces of the app frame: the logo, the theme and language switches and the "⋯" menu of the bar in narrow windows.
+// Shared pieces of the app frame: the logo, the theme and language switches, and the same as menu items.
 
 import { Languages, LifeBuoy, Monitor, Moon, Sun } from 'lucide-react'
 import { pendingSaves } from '../store/session.ts'
-import { MoreMenu } from './document/MoreMenu.tsx'
+import type { MoreItem } from './document/MoreMenu.tsx'
 import { openReport, useUnseenErrors } from './reportDialog.ts'
 import { useTheme, type ThemePref } from './theme.ts'
 import './chrome.css'
@@ -70,24 +70,18 @@ export function LangToggle({ disabled }: { disabled?: boolean }) {
   )
 }
 
-/** In narrow windows, the theme, the language and "Report a problem" come together in a "⋯" menu (chrome.css decides when). */
-export function TopMore() {
+/** The theme, the language and “Report a problem”, as the last items of the “More” menu. */
+export function useSettingsItems(): { items: MoreItem[]; unseen: boolean } {
   const [pref, setPref] = useTheme()
   const unseen = useUnseenErrors()
   const i = THEMES.findIndex((t) => t.id === pref)
   const cur = THEMES[i]
   const next = THEMES[(i + 1) % THEMES.length]
-  return (
-    <div className={`top-more${unseen ? ' has-dot' : ''}`}>
-      <MoreMenu
-        label={tr('More options', 'Más opciones')}
-        items={[
-          { label: tr(`Theme: ${cur.label.toLowerCase()}`, `Tema: ${cur.label.toLowerCase()}`), hint: tr(`Switch to ${next.label.toLowerCase()}`, `Cambiar a ${next.label.toLowerCase()}`), icon: cur.icon, onSelect: () => setPref(next.id) },
-          // Written in the other language, for whoever is looking for it.
-          { label: tr('Language: English', 'Idioma: español'), hint: tr('Cambiar a español', 'Switch to English'), icon: Languages, onSelect: () => void changeLang(lang === 'en' ? 'es' : 'en') },
-          { label: tr('Report a problem', 'Reportar un problema'), hint: unseen ? tr('There was an error recently', 'Hubo un error hace poco') : undefined, icon: LifeBuoy, onSelect: openReport },
-        ]}
-      />
-    </div>
-  )
+  const items: MoreItem[] = [
+    // Written in the other language, for whoever is looking for it.
+    { label: tr('Cambiar a español', 'Switch to English'), icon: Languages, separated: true, onSelect: () => void changeLang(lang === 'en' ? 'es' : 'en') },
+    { label: tr(`Theme: ${cur.label.toLowerCase()}`, `Tema: ${cur.label.toLowerCase()}`), hint: tr(`Switch to ${next.label.toLowerCase()}`, `Cambiar a ${next.label.toLowerCase()}`), icon: cur.icon, onSelect: () => setPref(next.id) },
+    { label: tr('Report a problem', 'Reportar un problema'), hint: unseen ? tr('There was an error recently', 'Hubo un error hace poco') : undefined, icon: LifeBuoy, onSelect: openReport },
+  ]
+  return { items, unseen }
 }

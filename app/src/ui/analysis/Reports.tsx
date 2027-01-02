@@ -1,5 +1,6 @@
 // Reports ready to download in Word or Excel, with the same numbers shown on screen.
 
+import { plainNotes } from '../../store/study.ts'
 import { useState } from 'react'
 import { codeTable, codeTree, filterQuotes } from '../../analysis/query.ts'
 import { codebookDoc, codebookSheet, codeTableSheet, memosDoc, quotesByCodeDoc, quotesSheet, reportFileName, showAuthors } from '../../analysis/reports.ts'
@@ -23,7 +24,7 @@ export function Reports({ p, history }: { p: Project; history: HistoryLoader }) 
   const [error, setError] = useState<string>()
   const quotes = filterQuotes(p, {})
   const nCodes = Object.keys(p.codes).length
-  const nMemos = Object.keys(p.notes).length
+  const nMemos = plainNotes(p).length
   const run = (key: string, f: () => Promise<void>) => async () => {
     setBusy(key)
     setError(undefined)

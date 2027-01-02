@@ -1,6 +1,7 @@
 // Text of "Report a problem": compact, plain text, to paste in a chat or an email.
 // Only technical data, figures of the project and the errors already clean; the only thing written by the person is their note.
 
+import { plainNotes } from '../store/study.ts'
 import { NAME } from '../brand.ts'
 import { lang, locale, tr } from '../i18n.ts'
 import type { Project } from '../qdpx/model.ts'
@@ -91,7 +92,7 @@ export function projectCounts(p: Project): ProjectCounts {
     kinds,
     quotes: Object.keys(p.selections).length,
     codes: Object.keys(p.codes).length,
-    memos: Object.keys(p.notes).length,
+    memos: plainNotes(p).length,
     groups: Object.keys(p.sets).length,
     networks: Object.keys(p.graphs).length,
     coders: Object.keys(p.users).length,

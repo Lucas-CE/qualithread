@@ -19,14 +19,12 @@ import {
   pxToMs,
   spanFrom,
   spanNudge,
-  spanRect,
   ticks,
   type DragMode,
   type PendingSpan,
   type Span,
 } from './avTimeline.ts'
 import { useKeyBurst } from './keyBurst.ts'
-import type { TextPick } from './HighlightedText.tsx'
 
 export interface TimelineBar {
   /** id of the first quote in the group (those of the same segment go together) */
@@ -36,7 +34,6 @@ export interface TimelineBar {
   title: string
 }
 
-type Rect = TextPick['rect']
 
 const PENDING = '__tramo-nuevo'
 const THRESHOLD = 4 // px before it counts as a drag
@@ -99,7 +96,7 @@ export function AvTimeline({
   onPick: (key: string) => void
   onAdjust: (key: string, s: Span) => void
   /** new segment drawn (or the pending one, corrected) */
-  onDraw: (s: Span, rect: Rect) => void
+  onDraw: (s: Span) => void
   /** the new segment was adjusted with the keyboard (without opening the code toolbar) */
   onNudge: (s: Span) => void
   onMark: (which: 'begin' | 'end') => void
@@ -269,7 +266,7 @@ export function AvTimeline({
       return
     }
     if (!d.last) return
-    if (d.mode === 'draw' || d.key === PENDING) onDraw(d.last, spanRect(el, d.last, durationMs))
+    if (d.mode === 'draw' || d.key === PENDING) onDraw(d.last)
     else if (d.key) onAdjust(d.key, d.last)
   }
 

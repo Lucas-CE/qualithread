@@ -163,9 +163,9 @@ export const EQUIVALENCES: Equivalence[] = [
     id: 'busqueda-texto',
     atlas: 'Text Search',
     aka: ['Search Project', 'búsqueda de texto', 'buscar texto', 'buscar en el proyecto'],
-    here: tr('Auto-code', 'Autocodificar'),
-    spot: nav({ tab: 'analisis', view: 'autocodificar' }),
-    note: tr('Searches the full text of all interviews and shows every match; coding is optional. No regular expressions.', 'Busca en el texto completo de todas las entrevistas y muestra cada hallazgo; codificar es opcional. Sin expresiones regulares.'),
+    here: tr('Search', 'Buscar'),
+    spot: nav({ tab: 'buscar' }),
+    note: tr('Searches the full text of all interviews, transcripts and PDFs, and says in which interviews the word does not appear. No regular expressions.', 'Busca en el texto completo de las entrevistas, las transcripciones y los PDF, y dice en qué entrevistas no aparece la palabra. Sin expresiones regulares.'),
   },
   {
     id: 'autocodificar',
@@ -187,11 +187,11 @@ export const EQUIVALENCES: Equivalence[] = [
     id: 'ia-codificar',
     atlas: 'AI Coding',
     aka: ['Intentional AI Coding', 'AI Code Suggestions', 'codificación con IA', 'sugerencias de códigos'],
-    here: tr('Suggest codes', 'Sugerir códigos'),
+    here: tr('Suggested labels', 'Etiquetas sugeridas'),
     spot: nav({ tab: 'documentos' }),
-    inside: tr('when you select text, in the code bar', 'al seleccionar texto, en la barra de códigos'),
-    button: tr('Suggest codes', 'Sugerir códigos'),
-    note: tr('Runs on this computer and only suggests: you choose, and it stays in the history. It is off until you turn it on.', 'Corre en este computador y solo sugiere: tú eliges y queda en el historial. Viene apagada hasta que la activas.'),
+    inside: tr('when you select text, in the panel on the right', 'al seleccionar texto, en el panel de la derecha'),
+    button: tr('Suggested', 'Sugeridos'),
+    note: tr('Runs on this computer and only suggests: you choose, and it stays in the history. You can turn it off.', 'Corre en este computador y solo sugiere: tú eliges y queda en el historial. La puedes apagar.'),
   },
   {
     id: 'acuerdo',
@@ -240,20 +240,20 @@ export const EQUIVALENCES: Equivalence[] = [
     id: 'cita-libre',
     atlas: 'Free Quotation',
     aka: ['Create Free Quotation', 'cita libre', 'crear cita libre'],
-    here: tr('Free quote', 'Cita libre'),
+    here: tr('Just mark it', 'Solo marcarla'),
     spot: nav({ tab: 'documentos' }),
     inside: tr('when you select text', 'al seleccionar texto'),
-    button: tr('Free quote', 'Cita libre'),
+    button: tr('Just mark it', 'Solo marcarla'),
     note: tr('Same as there: a quote without a code, to code it later.', 'Igual que allá: una cita sin código, para codificarla después.'),
   },
   {
     id: 'in-vivo',
     atlas: 'Code in Vivo',
     aka: ['In Vivo Coding', 'In-Vivo', 'codificar in vivo', 'código in vivo'],
-    here: 'In vivo',
+    here: tr('Use their words as the label', 'Usar sus palabras como etiqueta'),
     spot: nav({ tab: 'documentos' }),
     inside: tr('when you select text', 'al seleccionar texto'),
-    button: 'In vivo',
+    button: tr('Use their words as the label', 'Usar sus palabras como etiqueta'),
     note: tr('Creates a code from the selected text; in PDFs, also when you draw a region over text.', 'Crea un código con el texto seleccionado; en PDF, también al dibujar una región sobre texto.'),
   },
   {
@@ -270,9 +270,9 @@ export const EQUIVALENCES: Equivalence[] = [
     id: 'comentarios',
     atlas: 'Comments',
     aka: ['Comment', 'comentarios', 'comentario'],
-    here: tr('Quote comment', 'Comentario de la cita'),
+    here: tr('Your note', 'Tu nota'),
     spot: nav({ tab: 'documentos' }),
-    inside: tr("in the quote panel (a code's comment is its definition, in Codes)", 'en la ficha de la cita (el de un código es su definición, en Códigos)'),
+    inside: tr("in the panel of the chosen phrase (a code's comment is its definition, in Labels)", 'en el panel de la frase elegida (el de un código es su definición, en Etiquetas)'),
     note: tr('A document comment is shown if it comes in the .qdpx, but it cannot be edited here yet.', 'El comentario de un documento se ve si viene en el .qdpx, pero todavía no se puede editar aquí.'),
   },
   {
@@ -281,26 +281,26 @@ export const EQUIVALENCES: Equivalence[] = [
     aka: ['Hyperlink', 'Quotation Links', 'hipervínculos', 'hipervínculo', 'vínculos entre citas'],
     here: tr('Links between quotes', 'Vínculos entre citas'),
     spot: nav({ tab: 'documentos' }),
-    inside: tr('in the active quote', 'en la cita activa'),
-    button: tr('link', 'vincular'),
+    inside: tr('in the “⋯” menu of the chosen phrase', 'en el menú «⋯» de la frase elegida'),
+    button: tr('Link it to another phrase', 'Vincularla con otra frase'),
     note: tr('Contradicts, supports, explains…: they are visible from both quotes and travel in the .qdpx.', 'Contradice, apoya, explica…: se ven desde las dos citas y viajan en el .qdpx.'),
   },
   {
     id: 'margen',
     atlas: 'Margin Area',
     aka: ['Margin', 'área de margen', 'margen'],
-    here: tr('Code margin', 'Margen de códigos'),
+    here: tr('Colors on the text', 'Colores en el texto'),
     spot: nav({ tab: 'documentos' }),
-    button: tr('Margin', 'Margen'),
-    note: tr('Bars next to the text with their codes beside them; clicking opens the quote.', 'Barras junto al texto con sus códigos al lado; clic abre la cita.'),
+    note: tr('Each label paints its phrases in its color, and the list of colors is above the text; clicking a phrase shows its labels on the right.', 'Cada etiqueta pinta sus frases de su color y la lista de colores está arriba del texto; al tocar una frase salen sus etiquetas a la derecha.'),
   },
   {
     id: 'editar-documento',
     atlas: 'Edit Document',
     aka: ['Edit Mode', 'editar documento', 'modo de edición'],
-    here: tr('Correct', 'Corregir'),
+    here: tr('Correct the text', 'Corregir el texto'),
     spot: nav({ tab: 'documentos' }),
-    button: tr('Correct', 'Corregir'),
+    inside: tr('in the “⋯” menu next to the title', 'en el menú «⋯» junto al título'),
+    button: tr('Correct the text', 'Corregir el texto'),
     note: tr('Quotes still mark the same words after correcting.', 'Las citas siguen marcando las mismas palabras después de corregir.'),
   },
   {
@@ -375,12 +375,12 @@ export const EQUIVALENCES: Equivalence[] = [
   },
 ]
 
-/** Where it is, in words: "Analysis › Find quotes", "Top bar › Export", "Not available yet". */
+/** Where it is, in words: "Analysis › Find quotes", "More › Export", "Not available yet". */
 export function placeOf(e: Equivalence): string {
   const s = e.spot
   let base: string
   if ('none' in s) return tr('Not available yet', 'Todavía no existe')
-  if ('ui' in s) base = s.ui === 'exportar' ? tr('Top bar › Export', 'Barra superior › Exportar') : tr('Top bar › button with your initials', 'Barra superior › botón con tus iniciales')
+  if ('ui' in s) base = s.ui === 'exportar' ? tr('More › Export', 'Más › Exportar') : tr('More › Who is coding?', 'Más › ¿Quién codifica?')
   else if (s.nav.tab === 'analisis') {
     const view = s.nav.view ?? 'citas'
     base = `${TAB_LABEL.analisis} › ${ANALYSIS_VIEWS.find((v) => v.id === view)?.label ?? view}`

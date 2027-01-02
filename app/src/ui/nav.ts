@@ -6,10 +6,18 @@ import { tr } from '../i18n.ts'
 export type AnalysisView = 'citas' | 'autocodificar' | 'significado' | 'palabras' | 'tabla' | 'coocurrencia' | 'acuerdo' | 'informes' | 'historial'
 
 export type Nav =
+  /** the research question, the smaller ones and what was believed before reading */
+  | { tab: 'pregunta' }
+  /** create: starts a new finding, for that smaller question if it is an id */
+  | { tab: 'hallazgos'; findingId?: string; create?: string | true }
+  /** part: section of the chapter to scroll to */
+  | { tab: 'escribir'; part?: string }
+  /** q: what is being searched for */
+  | { tab: 'buscar'; q?: string }
   /** section: scrolls down to that part of the overview (e.g. the backups) */
   | { tab: 'resumen'; section?: 'copias' }
-  /** at: passage of the text to show and leave selected (from the search) */
-  | { tab: 'documentos'; sourceId?: string; selectionId?: string; add?: boolean; at?: { start: number; end: number } }
+  /** at: passage of the text to show and point out (from the search) */
+  | { tab: 'documentos'; sourceId?: string; selectionId?: string; add?: boolean; at?: { start: number; end: number; transcriptId?: string } }
   | { tab: 'codigos'; codeId?: string }
   | { tab: 'memos'; noteId?: string }
   | { tab: 'grupos'; setId?: string }
@@ -40,7 +48,7 @@ export function visited(): Visited | undefined {
 
 /** Same screen: only the marked quote or the scroll changes. It does not deserve a Back step of its own. */
 export function sameScreen(a: Nav, b: Nav): boolean {
-  const key = (n: Nav) => JSON.stringify({ ...n, selectionId: undefined, at: undefined, section: undefined, focus: undefined })
+  const key = (n: Nav) => JSON.stringify({ ...n, selectionId: undefined, at: undefined, section: undefined, focus: undefined, q: undefined, part: undefined, create: undefined })
   return key(a) === key(b)
 }
 
@@ -50,17 +58,24 @@ export function remember(v: Visited) {
   window.history[how]({ visited: v }, '')
 }
 
-/** Name of each tab as shown in the bar (the equivalents one is not in the bar). */
+/** Name of each screen: the first four are the tabs in the bar; the rest are under “More”. */
 export const TAB_LABEL: Record<Nav['tab'], string> = {
-  resumen: tr('Overview', 'Resumen'),
-  documentos: tr('Documents', 'Documentos'),
-  codigos: tr('Codes', 'Códigos'),
+  pregunta: tr('Question', 'Pregunta'),
+  documentos: tr('Read', 'Leer'),
+  hallazgos: tr('Findings', 'Hallazgos'),
+  escribir: tr('Write', 'Escribir'),
+  buscar: tr('Search', 'Buscar'),
+  resumen: tr('Project and copies', 'Proyecto y copias'),
+  codigos: tr('Labels (codes)', 'Etiquetas (códigos)'),
   memos: 'Memos',
   grupos: tr('Groups', 'Grupos'),
   redes: tr('Networks', 'Redes'),
   analisis: tr('Analysis', 'Análisis'),
   equivalencias: tr('Coming from ATLAS.ti', 'Vengo de ATLAS.ti'),
 }
+
+/** The four steps of a study, in the order they are usually done (and everyone goes back and forth). */
+export const MAIN_TABS = ['pregunta', 'documentos', 'hallazgos', 'escribir'] as const
 
 /** Subtabs of Analysis, in order, with their name and explanation. */
 export const ANALYSIS_VIEWS: { id: AnalysisView; label: string; hint: string }[] = [

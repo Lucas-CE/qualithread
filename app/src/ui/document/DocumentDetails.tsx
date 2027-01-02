@@ -1,7 +1,6 @@
-// Document data used for comparing in the analysis: groups it belongs to and variables (age, area, position…). Closed,
-// they show as a single summary line; open, everything is edited right here.
+// Document data used for comparing in the analysis: groups it belongs to and variables (age, area, position…).
 
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { locale, tr } from '../../i18n.ts'
 import { formatValue } from '../../analysis/query.ts'
@@ -18,14 +17,13 @@ const TYPES: [Variable['type'], string][] = [
   ['Date', tr('Date', 'Fecha')],
 ]
 
-export function DocumentDetails({ p, source, edit, go }: { p: Project; source: Source; edit: Edit; go: Go }) {
+export function DocumentDetails({ p, source, edit, go, onDone }: { p: Project; source: Source; edit: Edit; go: Go; onDone: () => void }) {
   const groups = Object.values(p.sets).filter((g) => g.sourceIds.includes(source.id))
   const otherGroups = Object.values(p.sets).filter((g) => !g.sourceIds.includes(source.id) && !g.codeIds.length && !g.noteIds.length)
   const vars = Object.values(p.variables).sort((a, b) => a.name.localeCompare(b.name, locale))
   const cases = Object.values(p.cases).filter((c) => c.sourceIds.includes(source.id))
   const [newVar, setNewVar] = useState<{ name: string; type: Variable['type'] } | null>(null)
   const [newGroup, setNewGroup] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
 
   const value = (v: Variable) => source.variableValues.find((x) => x.variableId === v.id)?.value ?? null
   const setValue = (v: Variable, raw: string) => {
@@ -38,58 +36,12 @@ export function DocumentDetails({ p, source, edit, go }: { p: Project; source: S
     edit.run({ ...cmdCreateSet(g), label: tr(`Create group ${g.name} with ${source.name}`, `Crear grupo ${g.name} con ${source.name}`) })
   }
 
-  if (!open) {
-    const filled = vars.flatMap((v) => {
-      const x = value(v)
-      return x === null || formatValue(x) === '' ? [] : [{ v, text: formatValue(x) }]
-    })
-    const empty = !groups.length && !filled.length && !cases.length
-    return (
-      <button
-        className={`doc-summary${empty ? ' empty' : ''}`}
-        aria-expanded={false}
-        title={tr("See and edit the document's groups and variables", 'Ver y editar los grupos y variables del documento')}
-        onClick={() => setOpen(true)}
-      >
-        {empty ? (
-          <span className="doc-summary-add">
-            <Plus size={13} /> {tr('Groups and variables', 'Grupos y variables')}
-          </span>
-        ) : (
-          <span className="doc-summary-items">
-            {groups.map((g) => (
-              <span key={g.id} className="sum-item sum-group">
-                <span className="sum-dot" aria-hidden />
-                {g.name}
-              </span>
-            ))}
-            {cases.map((c) => (
-              <span key={c.id} className="sum-item sum-case">
-                {c.name}
-              </span>
-            ))}
-            {filled.map(({ v, text }) => (
-              <span key={v.id} className="sum-item">
-                <span className="sum-name">{v.name}</span> {text}
-              </span>
-            ))}
-          </span>
-        )}
-        {!empty && (
-          <span className="doc-summary-edit">
-            {tr('Edit', 'Editar')} <ChevronDown size={14} />
-          </span>
-        )}
-      </button>
-    )
-  }
-
   return (
     <div className="doc-details open">
       <div className="doc-details-head">
         <span>{tr('Groups and variables', 'Grupos y variables')}</span>
-        <button className="ghost small" aria-expanded onClick={() => setOpen(false)}>
-          {tr('Done', 'Listo')} <ChevronUp size={14} />
+        <button className="ghost small" onClick={onDone}>
+          {tr('Done', 'Listo')}
         </button>
       </div>
       <div className="detail-row">

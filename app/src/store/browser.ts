@@ -8,6 +8,7 @@ import { newProject, type Archive, type Project } from '../qdpx/model.ts'
 import type { Db, Param, Row, Stmt } from './db.ts'
 import { newId } from './commands.ts'
 import { withNumbers } from './numbers.ts'
+import { applyOps, type Command } from './ops.ts'
 import { loadProject, readInfo, saveProject, type StoredProjectInfo } from './persist.ts'
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void }
@@ -241,9 +242,10 @@ export async function storeImported(project: Project, archive: Archive, original
 }
 
 /** Creates an empty project and leaves it open. */
-export async function createProject(name: string): Promise<OpenProject> {
+/** first: what the new project already brings (its research question) */
+export async function createProject(name: string, first?: Command | null): Promise<OpenProject> {
   const id = newId()
-  const project = newProject(name)
+  const project = applyOps(newProject(name), first?.do ?? [])
   const db = await openDb(id)
   try {
     await saveProject(db, project, id)

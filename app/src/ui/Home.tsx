@@ -1,15 +1,16 @@
 // Home screen: projects saved in this browser, create a new one or import a .qdpx.
 
-import { BookOpen, ChevronRight, FilePlus2, LoaderCircle, Plus, Upload } from 'lucide-react'
+import { BookOpen, ChevronRight, LoaderCircle, Plus, Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { isDemoName } from '../demo/demoName.ts'
-import { ACCEPTED_ALL, isDocumentFile, isProjectFile } from '../qdpx/documents.ts'
+import { isDocumentFile, isProjectFile } from '../qdpx/documents.ts'
 import { shortOrigin } from '../qdpx/origin.ts'
 import { deleteProject, listProjects } from '../store/browser.ts'
 import type { StoredProjectInfo } from '../store/persist.ts'
 import { LangToggle, Logo, ThemeToggle } from './chrome.tsx'
 import { ConfirmDelete } from './edit.tsx'
 import { BringProject, BrowserHint, InstallHint } from './FirstSteps.tsx'
+import { StartForm, type Start } from './study/StartForm.tsx'
 import { initials } from './helpers.ts'
 import { ReportLink } from './ReportProblem.tsx'
 import { setReportContext } from '../diagnostics/capture.ts'
@@ -28,13 +29,16 @@ export function Home({
   onImport: (fileName: string, data: ArrayBuffer) => void
   onOpen: (info: StoredProjectInfo) => void
   /** files: interviews to add as soon as the project is created */
-  onCreate: (name: string, files?: File[]) => void
+  onCreate: (name: string, files?: File[], start?: Start) => void
 }) {
   const [dragging, setDragging] = useState(false)
   const [examples, setExamples] = useState<string[]>([])
   const [projects, setProjects] = useState<StoredProjectInfo[]>()
   const [storageError, setStorageError] = useState<string>()
-  const [newName, setNewName] = useState<string | null>(null)
+  /** writing the question of a new project (always, if there are no projects yet) */
+  const [starting, setStarting] = useState(false)
+  const [chosen, setChosen] = useState<File[]>([])
+  const [bringing, setBringing] = useState(false)
   const [fileError, setFileError] = useState<string>()
   const blocked = !!busy || !!storageError
 
@@ -59,26 +63,30 @@ export function Home({
   }, [refresh])
 
   const loadFile = async (file: File) => onImport(file.name, await file.arrayBuffer())
-  /** Whatever was dropped or chosen: a project is imported; interviews start a new project with them inside. */
-  const start = (files: File[]) => {
-    if (!files.length || blocked) return
+  /** Whatever was dropped or chosen: a project is imported; interviews wait in the form of a new project. */
+  const choose = (files: File[]) => {
+    if (blocked) return
     setFileError(undefined)
     const project = files.find((f) => isProjectFile(f.name))
     if (project) return void loadFile(project)
-    if (!files.some((f) => isDocumentFile(f.name))) {
+    const bad = files.find((f) => !isDocumentFile(f.name))
+    if (bad)
       setFileError(
         tr(
-          `“${files[0].name}” cannot be opened here. Use Word (.docx), LibreOffice (.odt), text, PDF, images, audio or video, or a .qdpx project.`,
-          `«${files[0].name}» no se puede abrir aquí. Usa Word (.docx), LibreOffice (.odt), texto, PDF, imágenes, audio o video, o un proyecto .qdpx.`,
+          `“${bad.name}” cannot be opened here. Use Word (.docx), LibreOffice (.odt), text, PDF, images, audio or video, or a .qdpx project.`,
+          `«${bad.name}» no se puede abrir aquí. Usa Word (.docx), LibreOffice (.odt), texto, PDF, imágenes, audio o video, o un proyecto .qdpx.`,
         ),
       )
-      return
-    }
-    const base = tr('My project', 'Mi proyecto')
+    const good = files.filter((f) => isDocumentFile(f.name))
+    setChosen(good)
+    if (good.length) setStarting(true)
+  }
+  const create = (start: Start) => {
+    const base = projectName(start.question) || tr('My project', 'Mi proyecto')
     const taken = new Set(projects?.map((pr) => pr.name))
     let name = base
     for (let i = 2; taken.has(name); i++) name = `${base} ${i}`
-    onCreate(name, files)
+    onCreate(name, chosen.length ? chosen : undefined, start)
   }
   const loadExample = async (name: string) => {
     const res = await fetch(`/__fixtures/${encodeURIComponent(name)}`)
@@ -119,24 +127,7 @@ export function Home({
     </label>
   )
   const importLabel = importButton('ghost')
-  const createForm =
-    newName === null ? null : (
-      <form
-        className="new-project"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (newName.trim()) onCreate(newName.trim())
-        }}
-      >
-        <input autoFocus placeholder={tr('Project name (e.g. Rural teachers thesis)', 'Nombre del proyecto (p. ej. Tesis docentes rurales)')} value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setNewName(null)} />
-        <button className="primary" type="submit" disabled={blocked || !newName.trim()}>
-          {tr('Create project', 'Crear proyecto')}
-        </button>
-        <button className="ghost" type="button" onClick={() => setNewName(null)}>
-          {tr('Cancel', 'Cancelar')}
-        </button>
-      </form>
-    )
+  const asking = !!projects && !storageError && (starting || !hasProjects)
 
   return (
     <div
@@ -151,7 +142,7 @@ export function Home({
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        start([...e.dataTransfer.files])
+        choose([...chosen, ...e.dataTransfer.files])
       }}
     >
       <header className="landing-top">
@@ -163,29 +154,16 @@ export function Home({
       </header>
 
       <div className="landing-box">
-        {hasProjects ? (
+        {hasProjects && !asking && (
           <header className="page-head">
-            <div className="titles">
-              <p className="label-mono">{tr('On this computer', 'En este computador')}</p>
-              <h1>{tr('Projects', 'Proyectos')}</h1>
-            </div>
+            <h1>{tr('Projects', 'Proyectos')}</h1>
             <div className="actions">
               {importLabel}
-              <button className="primary" disabled={blocked} onClick={() => setNewName('')}>
+              <button className="primary" disabled={blocked} onClick={() => setStarting(true)}>
                 <Plus size={15} /> {tr('New project', 'Nuevo proyecto')}
               </button>
             </div>
           </header>
-        ) : (
-          projects && (
-            <header className="hero">
-              <span className="pill">
-                <span className="dot" /> {tr('Private · everything stays on your computer', 'Privado · todo queda en tu computador')}
-              </span>
-              <h1>{tr('Qualitative analysis, without the friction.', 'Análisis cualitativo, sin fricción.')}</h1>
-              <p>{tr('Code interviews, PDFs and images, write memos and compare codes across documents. Nothing is uploaded to any server.', 'Codifica entrevistas, PDF e imágenes, escribe memos y compara códigos entre documentos. Nada se sube a ningún servidor.')}</p>
-            </header>
-          )
         )}
 
         {/* Problems go at the top: below the fold nobody would see why nothing happened. */}
@@ -201,9 +179,7 @@ export function Home({
         )}
         {projects && !storageError && <BrowserHint />}
 
-        {createForm && <section className="card">{createForm}</section>}
-
-        {hasProjects && (
+        {hasProjects && !asking && (
           <section className="projects">
             <ul>
               {projects.map((pr) => (
@@ -251,38 +227,33 @@ export function Home({
           </section>
         )}
 
-        {projects && !hasProjects && newName === null && !storageError && (
-          <section className="start">
-            <label className={`dropzone start-zone${dragging ? ' on' : ''}${busy ? ' busy' : ''}`}>
-              <FilePlus2 size={26} className="start-icon" />
-              <strong>{tr('Drag your interviews here, or click to choose them', 'Arrastra aquí tus entrevistas, o haz clic para elegirlas')}</strong>
-              <span className="muted small">{tr('Word, PDF, text, images, audio or video. Several at once is fine.', 'Word, PDF, texto, imágenes, audio o video. Pueden ser varias a la vez.')}</span>
-              <input
-                type="file"
-                multiple
-                accept={`${ACCEPTED_ALL},.qdpx,.qde`}
-                disabled={blocked}
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])]
-                  e.target.value = ''
-                  start(files)
-                }}
-              />
-            </label>
-            <div className="start-others">
-              <button type="button" className="ghost" disabled={blocked} onClick={() => setNewName('')}>
-                <Plus size={15} /> {tr('Start with an empty project', 'Empezar con un proyecto vacío')}
-              </button>
-              {demoButton('ghost')}
-            </div>
-            <details className="howto">
-              <summary>{tr('I already have a project in ATLAS.ti, NVivo or MAXQDA', 'Ya tengo un proyecto en ATLAS.ti, NVivo o MAXQDA')}</summary>
-              <BringProject importButton={importButton('primary')} />
-            </details>
+        {asking && (
+          <StartForm
+            files={chosen}
+            onFiles={choose}
+            disabled={blocked}
+            dragging={dragging}
+            onDone={create}
+            onDemo={() => void loadDemo()}
+            onBring={() => setBringing((b) => !b)}
+            onCancel={
+              hasProjects
+                ? () => {
+                    setStarting(false)
+                    setChosen([])
+                    setFileError(undefined)
+                  }
+                : undefined
+            }
+          />
+        )}
+        {asking && bringing && (
+          <section className="card bring" ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
+            <BringProject importButton={importButton('primary')} />
           </section>
         )}
 
-        {hasProjects && (
+        {hasProjects && !asking && (
           <>
             <InstallHint />
             <details className="howto">
@@ -304,14 +275,21 @@ export function Home({
         )}
 
         <footer className="landing-foot">
-          {hasProjects && !projects.some((pr) => isDemoName(pr.name)) && demoButton('linkish small', tr('Open the example project', 'Abrir el proyecto de ejemplo'))}
+          {hasProjects && !asking && !projects.some((pr) => isDemoName(pr.name)) && demoButton('linkish small', tr('Open the example project', 'Abrir el proyecto de ejemplo'))}
           <ReportLink />
         </footer>
       </div>
 
-      {dragging && <div className="landing-drop">{tr('Drop your interviews to start a project with them', 'Suelta tus entrevistas para empezar un proyecto con ellas')}</div>}
+      {dragging && !asking && <div className="landing-drop">{tr('Drop your interviews to start a project with them', 'Suelta tus entrevistas para empezar un proyecto con ellas')}</div>}
     </div>
   )
+}
+
+/** The question as the name of the project: “¿Por qué la gente deja la terapia?” → “Por qué la gente deja la terapia”. */
+function projectName(question: string): string {
+  const clean = question.replace(/\s+/g, ' ').replace(/[¿?¡!.:]+/g, '').trim()
+  const words = clean.charAt(0).toUpperCase() + clean.slice(1)
+  return words.length <= 48 ? words : `${words.slice(0, words.lastIndexOf(' ', 48) > 20 ? words.lastIndexOf(' ', 48) : 48)}…`
 }
 
 function fmtDate(iso?: string): string {

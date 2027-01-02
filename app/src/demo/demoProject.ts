@@ -35,6 +35,8 @@ import {
 } from '../store/commands.ts'
 import { cmdConnect, cmdCreateGraph, cmdMoveVertices } from '../store/network.ts'
 import { applyOps, type Command } from '../store/ops.ts'
+import { quoteText } from '../analysis/query.ts'
+import { cmdAddSubquestion, cmdCreateFinding, cmdStartStudy, cmdUpdateFinding, cmdWriteSection, METHOD, studyData, studyOf, withStudyData, type FindingData, type StudyData, type StudyNoteData, type Version } from '../store/study.ts'
 import { makeMediaSource } from '../store/media.ts'
 
 const CONTENT: Record<Lang, DemoContent> = { en: contentEn, es: contentEs }
@@ -45,8 +47,13 @@ export const DEMO_MEDIA: Record<Lang, { pdf: string; picture: string }> = {
   es: { pdf: 'informe-clima-laboral.pdf', picture: 'diario-mural.jpg' },
 }
 
-/** One color per category; its codes inherit it. */
-const COLORS = ['#e5484d', '#f5a524', '#3e9b4f', '#6e56cf']
+/** One color per category and, inside each one, its codes in order. */
+const COLORS: [string, string[]][] = [
+  ['#b5793f', ['#3aa39a', '#c27bd6', '#b5793f']],
+  ['#e0a030', ['#e0a030', '#d9534f', '#8b86e8']],
+  ['#4c9f63', ['#4c9f63', '#4f97cf', '#9aa53a']],
+  ['#d9679f', ['#d9679f', '#8a8a96']],
+]
 
 type Box = [number, number, number, number]
 /** PDF regions, in points from the bottom left of the page: [page, box]. */
@@ -87,11 +94,12 @@ export function buildDemoProject(language: Lang = lang): Project {
     return id
   }
   content.codebook.forEach(([category, kids], i) => {
-    const c = makeCode(category, undefined, COLORS[i])
+    const [color, kidColors] = COLORS[i]
+    const c = makeCode(category, undefined, color)
     c.isCodable = false
     run(cmdCreateCode(c))
-    for (const [name, description] of kids) {
-      const k = makeCode(name, c.id, COLORS[i])
+    for (const [j, [name, description]] of kids.entries()) {
+      const k = makeCode(name, c.id, kidColors[j])
       run(cmdCreateCode(k))
       run(cmdUpdateCode(p, k.id, { description }))
       codeIds.set(name, k.id)
@@ -99,7 +107,9 @@ export function buildDemoProject(language: Lang = lang): Project {
   })
 
   // Interviews, with their variables and quotes.
-  const sources = content.interviews.map((iv) => makeTextSource({}, iv.name, iv.text))
+  // The indentation belongs to the source file, not to the interviews.
+  const texts = content.interviews.map((iv) => iv.text.replace(/^[ \t]+/gm, ''))
+  const sources = content.interviews.map((iv, i) => makeTextSource({}, iv.name, texts[i]))
   run(cmdAddSources(sources))
 
   const vars: Record<string, string> = {}
@@ -113,8 +123,8 @@ export function buildDemoProject(language: Lang = lang): Project {
     const s = sources[i]
     for (const [k, value] of Object.entries(iv.vars)) run(cmdSetVariableValue(p, s.id, vars[k], value))
     for (const [snippet, codes] of iv.quotes) {
-      const start = iv.text.indexOf(snippet)
-      if (start < 0 || iv.text.indexOf(snippet, start + 1) >= 0) throw new Error(`Quote not found (or repeated) in ${iv.name}: ${snippet.slice(0, 50)}`)
+      const start = texts[i].indexOf(snippet)
+      if (start < 0 || texts[i].indexOf(snippet, start + 1) >= 0) throw new Error(`Quote not found (or repeated) in ${iv.name}: ${snippet.slice(0, 50)}`)
       run(cmdCreateTextQuotation(p, {}, s.id, start, start + snippet.length, codes.map(code)))
     }
   })
@@ -171,7 +181,42 @@ export function buildDemoProject(language: Lang = lang): Project {
   const vx = (node: string) => p.graphs[g.graphId].vertices.find((v) => v.representedId === code(node))!.id
   for (const [a, rel, b] of links) run(cmdConnect(p, g.graphId, vx(a), vx(b), rel))
   run(cmdMoveVertices(p, g.graphId, nodes.map((node, i) => ({ id: vx(node), x: NODES_AT[i][0], y: NODES_AT[i][1] }))))
+  addStudy()
   return p
+
+  /** The question, the findings and the method section. Their dates are part of the story, so they are written by hand. */
+  function addStudy() {
+    const { questions, belief, subquestions, findings, notes, method } = content.study
+    const interviewQuotes = sources.flatMap((s) => p.sources[s.id].selectionIds)
+    const quote = (start: string) => {
+      const hits = interviewQuotes.filter((id) => quoteText(p, p.selections[id]).startsWith(start))
+      if (hits.length !== 1) throw new Error(`Quote not found (or repeated): ${start}`)
+      return hits[0]
+    }
+    /** Rewrites what the study keeps in a memo. */
+    const rewrite = <T extends StudyNoteData>(id: string, change: (d: T) => T) => {
+      const note = p.notes[id]
+      p = { ...p, notes: { ...p.notes, [id]: withStudyData(note, change(studyData(note) as T)) } }
+    }
+    const versions = (list: [string, string, string?][]): Version[] => list.map(([text, at, why]) => (why ? { text, at, why } : { text, at }))
+
+    run(cmdStartStudy({}, questions.at(-1)![0], belief[0]))
+    rewrite<StudyData>(studyOf(p)!.note.id, (d) => ({ ...d, versions: versions(questions), beliefAt: belief[1] }))
+    const asked = subquestions.map((text) => {
+      const q = cmdAddSubquestion({}, text)!
+      run(q)
+      return q.noteId
+    })
+    const ids = findings.map((f) => {
+      const made = cmdCreateFinding({}, f.claims.at(-1)![0], { questionId: asked[f.answers], support: f.support.map(quote), against: f.against.map(quote) })!
+      run(made)
+      run(cmdUpdateFinding(p, made.noteId, { explanation: f.explanation?.join('\n\n'), placed: f.placed?.map(([q, after]) => ({ q: quote(q), after })) }))
+      rewrite<FindingData>(made.noteId, (d) => ({ ...d, versions: versions(f.claims) }))
+      return made.noteId
+    })
+    for (const [q, text] of notes) run(cmdUpdateQuotation(p, quote(q), { description: text }))
+    run(cmdWriteSection(p, {}, METHOD, { text: method.replace('{{first}}', `{{before:${ids[0]}}}`) }))
+  }
 }
 
 /**

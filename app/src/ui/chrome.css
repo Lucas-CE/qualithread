@@ -1,9 +1,178 @@
 /* ═════════════════════════════════════════════════════════════════════════════
-   Top bar in narrow windows (13" MacBook with the window not maximized, or with another one beside it).
-   From wider to narrower: search shrinks to its icon and the theme, the language and "Report" move to the "⋯" menu;
-   then the tabs shrink to their icon except the chosen one; finally, all of them to their icon.
-   The name of each tab stays in its title (tooltip) and in its aria-label.
+   Top bar: where you are on the left, the four steps of the study in the middle, and on the right search, undo, what is
+   saved and everything else inside "More". On a phone the steps go to a second row.
    ═════════════════════════════════════════════════════════════════════════════ */
+
+.topbar {
+  height: var(--topbar-h);
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px 0 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 40;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 15px;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  white-space: nowrap;
+}
+.crumb:hover {
+  background: var(--hover);
+}
+.crumb.home,
+.crumb.home svg,
+.crumb-sep {
+  flex: none;
+}
+.crumb.home .crumb-label {
+  color: var(--muted);
+}
+.crumb.proj {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.crumb-sep {
+  color: var(--faint);
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.tabs button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tabs button.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--muted);
+}
+.top-actions .icon-btn {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+.top-actions .icon-btn.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.top-actions .save {
+  font-size: 14px;
+}
+.top-actions .save.ok svg {
+  display: none;
+}
+.word-btn {
+  height: 34px;
+  margin-left: 8px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* "More": its menu, and the panels it opens, hang from the same place */
+.more-anchor {
+  position: relative;
+}
+.more-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.more-text-btn:hover,
+.more-text-btn[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.more-text-btn.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.more-anchor .more-pop {
+  top: calc(100% + 8px);
+  min-width: 260px;
+  max-height: calc(100dvh - var(--topbar-h) - 16px);
+  overflow: auto;
+}
+.more-item.is-separated {
+  position: relative;
+  margin-top: 9px;
+}
+.more-item.is-separated::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 6px;
+  right: 6px;
+  border-top: 1px solid var(--line);
+}
+.more-item.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.more-anchor.has-dot .more-text-btn::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.more-anchor > .coder,
+.more-anchor > .export {
+  position: static;
+}
+.more-anchor > .coder > .coder-btn,
+.more-anchor > .export > button.ghost {
+  display: none;
+}
 
 .lang-toggle {
   display: inline-flex;
@@ -28,89 +197,56 @@
   font-weight: 700;
 }
 
-.top-more {
-  display: none;
-  position: relative;
+@media (max-width: 1020px) {
+  .crumb.home .crumb-label {
+    display: none;
+  }
+  .tabs button {
+    padding: 6px 10px;
+  }
+  .top-actions .save.ok {
+    display: none;
+  }
 }
-.top-more .more-btn {
-  width: 32px;
-  height: 32px;
-}
-.top-more.has-dot .more-menu::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--warn);
-  box-shadow: 0 0 0 2px var(--panel);
-  pointer-events: none;
-}
-.top-more .more-pop {
-  top: calc(100% + 8px);
-  min-width: 230px;
-}
-
-@media (max-width: 1180px) {
+@media (max-width: 760px) {
+  :root {
+    --topbar-h: 100px;
+  }
   .topbar {
-    gap: 10px;
+    grid-template: 52px 48px / minmax(0, 1fr) auto;
+    gap: 0;
+    padding: 0 8px;
+  }
+  .tabs {
+    grid-area: 2 / 1 / auto / span 2;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  .tabs button {
+    flex: 1;
+    min-height: 40px;
+    padding: 6px 4px;
   }
   .top-actions {
-    gap: 4px;
+    grid-area: 1 / 2;
+    gap: 0;
   }
-  .top-actions > .report-btn,
-  .top-actions > .theme-btn,
-  .top-actions > .lang-toggle {
-    display: none;
+  .top-actions .icon-btn,
+  .more-text-btn {
+    height: 40px;
+    min-width: 40px;
   }
-  .top-more {
-    display: block;
+  .word-btn {
+    margin-left: 4px;
+    padding: 0 10px;
   }
-  .search-btn {
-    width: 32px;
-    padding: 0;
-    justify-content: center;
-  }
-  .search-btn kbd {
-    display: none;
-  }
-  .session {
-    margin-left: 0;
+  .coder-panel,
+  .export-panel {
+    max-width: calc(100vw - 16px);
   }
 }
 
-@media (max-width: 1040px) {
-  /* Tabs as icons; the chosen one keeps its name to show where you are. */
-  .topbar .tabs button svg {
-    display: inline;
-  }
-  .topbar .tabs button {
-    padding: 6px 8px;
-    gap: 6px;
-  }
-  .topbar .tabs button:not(.on) .tab-label {
-    display: none;
-  }
-  .crumbs {
-    max-width: 240px;
-  }
-}
-
-@media (max-width: 860px) {
-  .topbar .tabs button .tab-label {
-    display: none;
-  }
-  .topbar {
-    padding: 0 10px 0 8px;
-  }
-  .crumb {
-    padding: 5px 5px;
-  }
-}
-
-/* Sidebar (documents, codes, memos…): slightly narrower to leave width for the view. */
+/* Sidebar (codes, memos…): slightly narrower to leave width for the view. */
 @media (max-width: 1100px) {
   .body > .sidebar {
     width: 240px;

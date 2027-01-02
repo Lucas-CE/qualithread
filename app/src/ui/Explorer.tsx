@@ -1,13 +1,14 @@
-// Open project: top bar, tabs, side list and the chosen view.
+// Open project: top bar with the four steps of a study, and the chosen screen. What is not one of the steps (labels,
+// memos, networks, analysis, exporting…) is under “More”.
 
-import { ChartColumn, Check, ChevronRight, CircleAlert, FileText, Image, LayoutDashboard, LoaderCircle, Music, NotebookPen, Plus, Redo2, Search, Tags, Undo2, Video, Waypoints, Layers, FileType2, type LucideIcon } from 'lucide-react'
+import { ChartColumn, Check, ChevronRight, CircleAlert, Download, FolderClosed, LoaderCircle, NotebookPen, Plus, Redo2, Search, Tags, Undo2, UserRound, Waypoints, Layers, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onePerPassage } from '../analysis/passages.ts'
 import type { Archive } from '../qdpx/model.ts'
 import { cmdCreateCode, cmdCreateMemo, cmdCreateSet, makeCode, makeSet } from '../store/commands.ts'
 import { cmdCreateGraph } from '../store/network.ts'
 import type { SaveStatus, Session } from '../store/session.ts'
-import { LangToggle, Logo, ThemeToggle, TopMore } from './chrome.tsx'
+import { Logo, useSettingsItems } from './chrome.tsx'
 import { Analysis } from './analysis/Analysis.tsx'
 import type { HistoryLoader } from './analysis/HistoryView.tsx'
 import type { BackupsApi } from './Backups.tsx'
@@ -15,9 +16,9 @@ import { CodeTree } from './codes/CodeTree.tsx'
 import { useCurrentCoder } from './coder.ts'
 import { CoderMenu } from './CoderMenu.tsx'
 import { CodeView } from './codes/CodeView.tsx'
-import { CommandPalette } from './CommandPalette.tsx'
 import { AddDocuments } from './document/AddDocuments.tsx'
 import { DocumentView } from './document/DocumentView.tsx'
+import { MoreMenu, type MoreItem } from './document/MoreMenu.tsx'
 import type { Edit } from './edit.tsx'
 import { DiskCopyReminder } from './DiskCopyReminder.tsx'
 import { Equivalences } from './Equivalences.tsx'
@@ -28,17 +29,21 @@ import { SetView } from './groups/SetView.tsx'
 import { nextColor, selectionsByCode } from './helpers.ts'
 import { MemoView } from './memos/MemoView.tsx'
 import { NetworkView } from './networks/NetworkView.tsx'
-import { MOD, SHIFT_MOD } from './keys.ts'
-import { ANALYSIS_VIEWS, remember, TAB_LABEL, visited, type Go, type Nav } from './nav.ts'
+import { MOD } from './keys.ts'
+import { ANALYSIS_VIEWS, MAIN_TABS, remember, TAB_LABEL, visited, type Go, type Nav } from './nav.ts'
+import { exportChapter } from './study/exportChapter.ts'
 import { Overview } from './Overview.tsx'
-import { ReportButton } from './ReportProblem.tsx'
+import { ChapterView } from './study/ChapterView.tsx'
+import { FindingsView } from './study/FindingsView.tsx'
+import { Frame, Material } from './study/parts.tsx'
+import { QuestionView } from './study/QuestionView.tsx'
+import { SearchView } from './study/SearchView.tsx'
 import { setReportContext } from '../diagnostics/capture.ts'
+import { findingsOf, plainNotes, questionOf } from '../store/study.ts'
 import { locale, tr } from '../i18n.ts'
 import { NAME } from '../brand.ts'
 
 export type { Go, Nav } from './nav.ts'
-
-const ICON: Record<string, LucideIcon> = { text: FileText, pdf: FileType2, picture: Image, audio: Music, video: Video }
 
 export function Explorer({
   projectId,
@@ -58,7 +63,7 @@ export function Explorer({
   /** reads the change log (after saving what is pending) */
   history: HistoryLoader
   archive: Archive
-  /** just imported or created: the overview opens */
+  /** just imported or created */
   fresh: boolean
   /** files to add as soon as it opens (dropped on the home screen) */
   files?: File[]
@@ -70,6 +75,8 @@ export function Explorer({
     const v = visited()
     if (v?.projectId === projectId) return v.nav
     if (files?.length) return { tab: 'documentos', add: true }
+    if (questionOf(p) || p.report.kind === 'nuevo') return { tab: 'pregunta' }
+    // Brought from another program: first its import report; later, its documents.
     return !fresh && p.sourceOrder[0] ? { tab: 'documentos', sourceId: p.sourceOrder[0] } : { tab: 'resumen' }
   })
   const setNav = useCallback(
@@ -108,7 +115,15 @@ export function Explorer({
   const [recent, setRecent] = useState<string[]>([])
   const [naming, setNaming] = useState<'codigo' | 'grupo' | 'red' | null>(null)
   const [draftName, setDraftName] = useState('')
-  const [palette, setPalette] = useState(false)
+  /** the last place visited in each step, to come back to it */
+  const last = useRef<{ documentos?: string; hallazgos?: string }>({})
+  /** where the search was opened from */
+  const beforeSearch = useRef<Nav>({ tab: 'pregunta' })
+  useEffect(() => {
+    if (nav.tab !== 'buscar') beforeSearch.current = nav
+    if (nav.tab === 'documentos' && nav.sourceId) last.current.documentos = nav.sourceId
+    if (nav.tab === 'hallazgos' && nav.findingId) last.current.hallazgos = nav.findingId
+  }, [nav])
   /** how many times the Export / "Who is coding?" menu was asked to open from ⌘K (each change opens it) */
   const [openExport, setOpenExport] = useState(0)
   const [openCoder, setOpenCoder] = useState(0)
@@ -152,9 +167,16 @@ export function Explorer({
   const go: Go = useCallback(
     (n) => {
       // When opening a tab without choosing anything, show the first one.
-      if (n.tab === 'documentos' && !n.sourceId && !n.add) n = p.sourceOrder.length ? { ...n, sourceId: p.sourceOrder[0] } : { ...n, add: true }
+      if (n.tab === 'documentos' && !n.sourceId && !n.add) {
+        const sourceId = last.current.documentos && p.sources[last.current.documentos] ? last.current.documentos : p.sourceOrder[0]
+        n = sourceId ? { ...n, sourceId } : { ...n, add: true }
+      }
+      if (n.tab === 'hallazgos' && !n.findingId && !n.create) {
+        const list = findingsOf(p)
+        n = { ...n, findingId: (list.find((f) => f.id === last.current.hallazgos) ?? list[0])?.id }
+      }
       if (n.tab === 'codigos' && !n.codeId) n = { ...n, codeId: p.rootCodeIds[0] }
-      if (n.tab === 'memos' && !n.noteId) n = { ...n, noteId: Object.keys(p.notes)[0] }
+      if (n.tab === 'memos' && !n.noteId) n = { ...n, noteId: plainNotes(p)[0]?.id }
       if (n.tab === 'grupos' && !n.setId) n = { ...n, setId: Object.keys(p.sets)[0] }
       if (n.tab === 'redes' && !n.graphId) n = { ...n, graphId: Object.keys(p.graphs)[0] }
       setNav(n)
@@ -198,31 +220,38 @@ export function Explorer({
     setNav({ tab: 'grupos', setId: g.id })
   }
 
-  // ⌘K / Ctrl+K opens the palette; also "/" outside a text field.
+  const openSearch = useCallback(() => go({ tab: 'buscar' }), [go])
+
+  // ⌘K / Ctrl+K opens the search; also "/" outside a text field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
         e.preventDefault()
-        setPalette((x) => !x)
-      } else if (e.key === '/' && !typing) {
-        e.preventDefault()
-        setPalette(true)
+        openSearch()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [openSearch])
 
-  const tabs: { id: Nav['tab']; label: string; icon: LucideIcon; n?: number }[] = [
-    { id: 'resumen', label: TAB_LABEL.resumen, icon: LayoutDashboard },
-    { id: 'documentos', label: TAB_LABEL.documentos, icon: FileText, n: p.sourceOrder.length },
-    { id: 'codigos', label: TAB_LABEL.codigos, icon: Tags, n: Object.keys(p.codes).length },
-    { id: 'memos', label: TAB_LABEL.memos, icon: NotebookPen, n: Object.keys(p.notes).length },
-    { id: 'grupos', label: TAB_LABEL.grupos, icon: Layers, n: Object.keys(p.sets).length },
-    { id: 'redes', label: TAB_LABEL.redes, icon: Waypoints, n: Object.keys(p.graphs).length },
-    { id: 'analisis', label: TAB_LABEL.analisis, icon: ChartColumn },
+  const settings = useSettingsItems()
+  const inMore: { id: Nav['tab']; icon: LucideIcon; hint?: string }[] = [
+    { id: 'codigos', icon: Tags, hint: tr('Their list, definitions and phrases', 'Su lista, sus definiciones y sus frases') },
+    { id: 'memos', icon: NotebookPen },
+    { id: 'analisis', icon: ChartColumn, hint: tr('Tables, words, agreement and reports', 'Tablas, palabras, acuerdo e informes') },
+    { id: 'redes', icon: Waypoints },
+    { id: 'grupos', icon: Layers },
+    { id: 'resumen', icon: FolderClosed },
+  ]
+  const currentMore = nav.tab === 'equivalencias' || inMore.some((x) => x.id === nav.tab) ? TAB_LABEL[nav.tab] : undefined
+  const moreItems: MoreItem[] = [
+    ...inMore.map((x): MoreItem => ({ label: TAB_LABEL[x.id], icon: x.icon, hint: x.hint, current: nav.tab === x.id, onSelect: () => go({ tab: x.id } as Nav) })),
+    { label: tr('Export…', 'Exportar…'), icon: Download, separated: true, hint: tr('A copy for ATLAS.ti, NVivo or MAXQDA', 'Una copia para ATLAS.ti, NVivo o MAXQDA'), onSelect: () => setOpenExport((n) => n + 1) },
+    { label: coder && p.users[coder] ? tr(`Working as ${p.users[coder].name}`, `Trabajas como ${p.users[coder].name}`) : tr('Who is coding?', '¿Quién codifica?'), icon: UserRound, onSelect: () => setOpenCoder((n) => n + 1) },
+    ...(session.canRedo ? [{ label: tr('Redo', 'Rehacer'), hint: session.canRedo, icon: Redo2, onSelect: session.redo }] : []),
+    ...settings.items,
   ]
 
   const f = filter.trim().toLowerCase()
@@ -254,34 +283,6 @@ export function Explorer({
         <Search size={14} />
         <input className="filter" placeholder={tr('Filter…', 'Filtrar…')} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
-      {nav.tab === 'documentos' && (
-        <>
-          <button className={`ghost add${nav.add ? ' on' : ''}`} onClick={() => go({ tab: 'documentos', add: true })}>
-            <Plus size={15} /> {tr('Document', 'Documento')}
-          </button>
-          <ul className="list">
-            {p.sourceOrder
-              .map((id) => p.sources[id])
-              .filter((s) => !f || s.name.toLowerCase().includes(f))
-              .map((s) => {
-                // Distinct passages (NVivo exports one quote per code with the same range).
-                const Icon = ICON[s.kind] ?? FileText
-                const n = new Set(
-                  s.selectionIds.map((id) => p.selections[id]).filter((x) => x && x.anchor.kind !== 'whole').map((x) => JSON.stringify(x.anchor)),
-                ).size
-                return (
-                  <li key={s.id}>
-                    <button className={nav.sourceId === s.id ? 'on' : ''} onClick={() => go({ tab: 'documentos', sourceId: s.id })}>
-                      <Icon className="ico" size={15} />
-                      <span className="label">{s.name}</span>
-                      <span className="n">{n}</span>
-                    </button>
-                  </li>
-                )
-              })}
-          </ul>
-        </>
-      )}
       {nav.tab === 'codigos' && (
         <>
           {nameInput('codigo', tr('Code name, then Enter', 'Nombre del código y Enter'), (name) => createCode(name)) ?? (
@@ -298,7 +299,7 @@ export function Explorer({
             <Plus size={15} /> Memo
           </button>
           <ul className="list">
-            {Object.values(p.notes)
+            {plainNotes(p)
               .filter((n) => !f || n.name.toLowerCase().includes(f) || n.text.toLowerCase().includes(f))
               .map((n) => (
                 <li key={n.id}>
@@ -359,13 +360,47 @@ export function Explorer({
     </aside>
   )
 
+  /** The four steps and the search, each with its own columns. */
+  const study = () => {
+    switch (nav.tab) {
+      case 'pregunta':
+        return <QuestionView p={p} go={go} edit={edit} />
+      case 'documentos':
+        if (!nav.add && nav.sourceId && p.sources[nav.sourceId])
+          return <DocumentView key={nav.sourceId} project={p} archive={archive} source={p.sources[nav.sourceId]} activeSelectionId={nav.selectionId} reveal={nav.at} go={go} edit={edit} />
+        return (
+          <Frame left={<Material p={p} go={go} adding />} leftLabel={tr('Interviews and files', 'Entrevistas y archivos')}>
+            <AddDocuments p={p} edit={edit} go={go} storeFile={storeFile} takeFiles={takeFiles} />
+          </Frame>
+        )
+      case 'hallazgos':
+        return <FindingsView p={p} go={go} edit={edit} findingId={nav.findingId} create={nav.create} />
+      case 'escribir':
+        return <ChapterView p={p} go={go} edit={edit} part={nav.part} />
+      case 'buscar':
+        return <SearchView p={p} go={go} initial={nav.q ?? ''} onClose={() => go(beforeSearch.current)} onEquivalence={openEquivalence} actions={searchActions} />
+      default:
+        return null
+    }
+  }
+  const searchActions = {
+    newCode: () => {
+      go({ tab: 'codigos' })
+      startNaming('codigo')
+    },
+    newMemo: () => createMemo(),
+    newGroup: () => {
+      go({ tab: 'grupos' })
+      startNaming('grupo')
+    },
+    newNetwork: () => {
+      go({ tab: 'redes' })
+      startNaming('red')
+    },
+  }
+
   const main = () => {
     switch (nav.tab) {
-      case 'documentos':
-        if (nav.add) return <AddDocuments p={p} edit={edit} go={go} storeFile={storeFile} takeFiles={takeFiles} />
-        if (nav.sourceId && p.sources[nav.sourceId])
-          return <DocumentView project={p} archive={archive} source={p.sources[nav.sourceId]} activeSelectionId={nav.selectionId} reveal={nav.at} go={go} edit={edit} />
-        return <Empty text={p.sourceOrder.length ? tr('Choose a document from the list.', 'Elige un documento de la lista.') : tr('This project has no documents yet. Add them with “+ Document”.', 'Este proyecto aún no tiene documentos. Agrégalos con «+ Documento».')} />
       case 'codigos':
         if (nav.codeId && p.codes[nav.codeId])
           return (
@@ -392,7 +427,7 @@ export function Explorer({
         )
       case 'memos':
         if (nav.noteId && p.notes[nav.noteId]) return <MemoView key={nav.noteId} p={p} noteId={nav.noteId} go={go} edit={edit} />
-        return Object.keys(p.notes).length ? (
+        return plainNotes(p).length ? (
           <Empty text={tr('Choose a memo from the list.', 'Elige un memo de la lista.')} />
         ) : (
           <Empty
@@ -444,41 +479,36 @@ export function Explorer({
             {p.name}
           </button>
         </div>
-        <nav className="tabs">
-          {tabs.map((t) => (
-            <button key={t.id} className={nav.tab === t.id ? 'on' : ''} onClick={() => go({ tab: t.id } as Nav)} title={t.label} aria-label={t.label}>
-              <t.icon size={15} />
-              <span className="tab-label">{t.label}</span>
-              {t.n !== undefined && <span className="n">{t.n.toLocaleString(locale)}</span>}
+        <nav className="tabs" aria-label={tr('Steps of the study', 'Pasos del estudio')}>
+          {MAIN_TABS.map((t) => (
+            <button key={t} className={nav.tab === t ? 'on' : ''} aria-current={nav.tab === t ? 'page' : undefined} onClick={() => go({ tab: t })}>
+              {TAB_LABEL[t]}
             </button>
           ))}
         </nav>
         <div className="top-actions">
-          <button className="search-btn" onClick={() => setPalette(true)} title={tr(`Search documents, codes, quotes and actions (${MOD}K)`, `Buscar documentos, códigos, citas y acciones (${MOD}K)`)}>
-            <Search size={14} />
-            <span>{tr('Search', 'Buscar')}</span>
-            <kbd>{MOD}K</kbd>
+          <button className={`icon-btn${nav.tab === 'buscar' ? ' on' : ''}`} onClick={openSearch} title={tr(`Search (${MOD}K)`, `Buscar (${MOD}K)`)} aria-label={tr('Search', 'Buscar')}>
+            <Search size={17} />
           </button>
-          <CoderMenu p={p} current={coder} onChoose={setCoder} run={session.run} openSignal={openCoder} />
-          <div className="session">
-            <button className="icon-btn" onClick={session.undo} disabled={!session.canUndo} title={session.canUndo ? tr(`Undo: ${session.canUndo} (${MOD}Z)`, `Deshacer: ${session.canUndo} (${MOD}Z)`) : tr('Nothing to undo', 'Nada que deshacer')} aria-label={tr('Undo', 'Deshacer')}>
-              <Undo2 size={16} />
-            </button>
-            <button className="icon-btn" onClick={session.redo} disabled={!session.canRedo} title={session.canRedo ? tr(`Redo: ${session.canRedo} (${SHIFT_MOD}Z)`, `Rehacer: ${session.canRedo} (${SHIFT_MOD}Z)`) : tr('Nothing to redo', 'Nada que rehacer')} aria-label={tr('Redo', 'Rehacer')}>
-              <Redo2 size={16} />
-            </button>
-          </div>
+          <button className="icon-btn" onClick={session.undo} disabled={!session.canUndo} title={session.canUndo ? tr(`Undo: ${session.canUndo} (${MOD}Z)`, `Deshacer: ${session.canUndo} (${MOD}Z)`) : tr('Nothing to undo', 'Nada que deshacer')} aria-label={tr('Undo', 'Deshacer')}>
+            <Undo2 size={17} />
+          </button>
           <SaveIndicator status={session.status} />
-          <ReportButton />
-          <LangToggle />
-          <ThemeToggle />
-          <TopMore />
-          <ExportMenu project={p} archive={archive} beforeExport={session.flush} onReports={() => go({ tab: 'analisis', view: 'informes' })} run={session.run} onSaved={diskCopy.saved} openSignal={openExport} />
+          <div className={`more-anchor${settings.unseen ? ' has-dot' : ''}`}>
+            <MoreMenu text={currentMore ?? tr('More', 'Más')} on={!!currentMore} label={currentMore ? tr(`More options. You are in ${currentMore}`, `Más opciones. Estás en ${currentMore}`) : tr('More options', 'Más opciones')} items={moreItems} />
+            <CoderMenu p={p} current={coder} onChoose={setCoder} run={session.run} openSignal={openCoder} />
+            <ExportMenu project={p} archive={archive} beforeExport={session.flush} onReports={() => go({ tab: 'analisis', view: 'informes' })} run={session.run} onSaved={diskCopy.saved} openSignal={openExport} />
+          </div>
+          {nav.tab === 'escribir' && (
+            <button className="primary word-btn" onClick={() => void exportChapter(p)}>
+              {tr('Save as Word', 'Pasar a Word')}
+            </button>
+          )}
         </div>
       </header>
       <DiskCopyReminder api={diskCopy} project={p} archive={archive} beforeExport={session.flush} />
 
-      {nav.tab === 'resumen' ? (
+      {study() ?? (nav.tab === 'resumen' ? (
         <div className="scroll">
           <Overview p={p} go={go} edit={edit} justImported={fresh} backups={backups} section={nav.section} />
         </div>
@@ -495,31 +525,8 @@ export function Explorer({
           {sidebar}
           <main className="main">{main()}</main>
         </div>
-      )}
+      ))}
 
-      {palette && (
-        <CommandPalette
-          p={p}
-          go={go}
-          onClose={() => setPalette(false)}
-          onEquivalence={openEquivalence}
-          actions={{
-            newCode: () => {
-              go({ tab: 'codigos' })
-              startNaming('codigo')
-            },
-            newMemo: () => createMemo(),
-            newGroup: () => {
-              go({ tab: 'grupos' })
-              startNaming('grupo')
-            },
-            newNetwork: () => {
-              go({ tab: 'redes' })
-              startNaming('red')
-            },
-          }}
-        />
-      )}
     </div>
   )
 }

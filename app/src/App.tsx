@@ -4,6 +4,7 @@ import { ImportError, importRefiQda } from './qdpx/import.ts'
 import { backupProject, createProject, listBackups, openProject, restoreBackup, storeImported, type OpenProject } from './store/browser.ts'
 import { useSession } from './store/session.ts'
 import { readHistory } from './store/history.ts'
+import { cmdStartStudy } from './store/study.ts'
 import { Explorer } from './ui/Explorer.tsx'
 import type { BackupsApi } from './ui/Backups.tsx'
 import { Home } from './ui/Home.tsx'
@@ -100,11 +101,11 @@ export default function App() {
           setState({ status: 'home' })
         }
       }}
-      onCreate={async (name, files) => {
+      onCreate={async (name, files, start) => {
         setError(undefined)
         setState({ status: 'busy', message: tr('Creating the project…', 'Creando el proyecto…') })
         try {
-          setState({ status: 'open', open: await createProject(name), fresh: true, files })
+          setState({ status: 'open', open: await createProject(name, start && cmdStartStudy({}, start.question, start.belief)), fresh: true, files })
         } catch (e) {
           console.error(e)
           setError(tr(`The project could not be created: ${(e as Error).message}`, `No se pudo crear el proyecto: ${(e as Error).message}`))

@@ -99,12 +99,6 @@ export function ticks(durationMs: number, widthPx: number, minGapPx = 64): numbe
   return out
 }
 
-/** Rectangle in the window of a segment drawn on the line (to position the code toolbar). */
-export function spanRect(track: HTMLElement, s: Span, durationMs: number): { top: number; left: number; bottom: number; right: number } {
-  const b = track.getBoundingClientRect()
-  return { top: b.top, bottom: b.bottom, left: b.left + msToFrac(s.beginMs, durationMs) * b.width, right: b.left + msToFrac(s.endMs, durationMs) * b.width }
-}
-
 // ── Adjust the selected segment with the keyboard ──
 
 /** Step of the arrow keys on a segment, and with Shift. */

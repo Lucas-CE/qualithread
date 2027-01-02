@@ -213,6 +213,8 @@ export function DraftInput({
   className,
   placeholder,
   required,
+  autoFocus,
+  onDone,
 }: {
   value: string
   onCommit: (v: string) => void
@@ -220,6 +222,9 @@ export function DraftInput({
   placeholder?: string
   /** if left empty, it goes back to the previous value */
   required?: boolean
+  autoFocus?: boolean
+  /** after leaving the field */
+  onDone?: () => void
 }) {
   const d = useDraft(value, (v) => {
     if (required && !v.trim()) return
@@ -230,11 +235,13 @@ export function DraftInput({
       className={className}
       value={d.value}
       placeholder={placeholder}
+      autoFocus={autoFocus}
       onFocus={d.onFocus}
       onChange={(e) => d.onChange(e.target.value)}
       onBlur={() => {
         if (required && !d.value.trim()) d.onChange(value)
         d.onBlur()
+        onDone?.()
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()

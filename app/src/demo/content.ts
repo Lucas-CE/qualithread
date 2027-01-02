@@ -30,6 +30,30 @@ export interface DemoContent {
     /** Memo on the fourth region: [name, text]. */
     memo: [string, string]
   }
+  /** The study: what is asked, what was believed before reading and what has been found so far. */
+  study: {
+    /** [question, date, why it changed]. */
+    questions: [string, string, string?][]
+    /** [text, date]. */
+    belief: [string, string]
+    subquestions: string[]
+    /** Passages and notes are quotes of the interviews, by how they begin. */
+    findings: {
+      /** [claim, date], from the first to the current one. */
+      claims: [string, string][]
+      /** Place in `subquestions`. */
+      answers: number
+      support: string[]
+      against: string[]
+      explanation?: string[]
+      /** [quote, paragraphs before it]. */
+      placed?: [string, number][]
+    }[]
+    /** [quote, comment]. */
+    notes: [string, string][]
+    /** {{first}}: what the first finding used to say. */
+    method: string
+  }
   picture: {
     name: string
     /** [name, codes, comment]. */

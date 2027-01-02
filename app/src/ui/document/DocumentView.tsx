@@ -1,30 +1,38 @@
-import { List, PanelRight, PencilLine, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
+// Read: a document with its phrases marked, and on the right the phrase chosen or the one being marked.
+
+import { Info, MessagesSquare, PencilLine, TextCursorInput, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { tr } from '../../i18n.ts'
-import type { Anchor, Archive, Code, Project, Selection, Source } from '../../qdpx/model.ts'
+import type { Anchor, Archive, Project, Selection, Source } from '../../qdpx/model.ts'
 import { paragraphSegments } from '../../qdpx/textEdit.ts'
 import { editableSegments, spanAt, textBetween, timeAt } from '../../qdpx/transcripts.ts'
-import { cmdCreateQuotation, cmdCreateTextQuotation, cmdDeleteSource, cmdUpdateRegion, cmdUpdateSource, makeCode, quotationName } from '../../store/commands.ts'
+import { cmdCreateQuotation, cmdCreateTextQuotation, cmdDeleteSource, cmdUpdateQuotation, cmdUpdateRegion, cmdUpdateSource, combine, quotationName } from '../../store/commands.ts'
 import { cmdEditSourceText } from '../../store/correct.ts'
 import { avQuoteName, avSpanLabel, cmdDeleteTranscript, cmdEditTranscript, cmdRenameTranscript, cmdUpdateAvSpan } from '../../store/media.ts'
+import { applyOps } from '../../store/ops.ts'
+import { cmdCreateFinding, cmdSetDocRole, cmdSetStance, docLabel, isInterview, isQuestionLine } from '../../store/study.ts'
 import { ConfirmDelete, DraftInput, type Edit } from '../edit.tsx'
 import './document.css'
-import { codeColor, codesOf, groupSelections, nextColor, selectionColor } from '../helpers.ts'
+import { codeColor, codesOf, groupSelections, selectionColor } from '../helpers.ts'
 import { MemoChips } from '../MemoChips.tsx'
 import type { Go } from '../nav.ts'
 import { HighlightedText, type Range, type TextPick } from './HighlightedText.tsx'
 import { PdfWithRegions, type RegionDraft } from './PdfView.tsx'
 import { PictureWithRegions } from './PictureView.tsx'
-import { QuoteCard } from './QuoteCard.tsx'
-import { SelectionToolbar } from './SelectionToolbar.tsx'
+import { NewPhrase, type Marking } from '../phrase/NewPhrase.tsx'
+import { PhrasePanel } from '../phrase/PhrasePanel.tsx'
+import { labelsIn } from '../phrase/pickers.tsx'
+import { Frame, Material } from '../study/parts.tsx'
 import { useObjectUrl } from './useObjectUrl.ts'
 import { AvTimeline, type TimelineBar } from './AvTimeline.tsx'
-import { isComplete, markPending, reachedEnd, spanRect, type PendingSpan, type Span } from './avTimeline.ts'
+import { isComplete, markPending, reachedEnd, type PendingSpan, type Span } from './avTimeline.ts'
 import { DocumentDetails } from './DocumentDetails.tsx'
 import { TranscriptLoader } from './TranscriptLoader.tsx'
 import { SegmentEditor } from './SegmentEditor.tsx'
 import { MoreMenu } from './MoreMenu.tsx'
-import { documentNumber, quoteNumber } from './quoteId.ts'
+import { formatMs } from '../helpers.ts'
+import { quoteText } from '../../analysis/query.ts'
+import { documentNumber, paragraphAt, quoteNumber, quoteWhere } from './quoteId.ts'
 
 /** Text selection in the document or in one of its transcripts. */
 type Pick = TextPick & { transcriptId?: string }
@@ -43,7 +51,7 @@ export function DocumentView({
   source: Source
   activeSelectionId?: string
   /** passage of the text to show and leave selected */
-  reveal?: { start: number; end: number }
+  reveal?: { start: number; end: number; transcriptId?: string }
   go: Go
   edit: Edit
 }) {
@@ -51,21 +59,22 @@ export function DocumentView({
   const groups = useMemo(() => groupSelections(sels), [sels])
   const mediaUrl = useObjectUrl(archive, source.mediaFile)
   const mediaRef = useRef<HTMLMediaElement>(null)
-  const pick = (id: string) => go({ tab: 'documentos', sourceId: source.id, selectionId: id })
+  const closeQuote = () => go({ tab: 'documentos', sourceId: source.id })
+  const pick = (id: string) => {
+    dropPick()
+    go({ tab: 'documentos', sourceId: source.id, selectionId: id })
+  }
   const [textPick, setTextPickState] = useState<Pick | null>(null)
   const [nowMs, setNowMs] = useState<number | null>(null)
   /** transcript being corrected (ids are unique in the project) */
   const [fixing, setFixing] = useState<string | null>(null)
   const [regionPick, setRegionPick] = useState<RegionDraft | null>(null)
-  // When marking with the keyboard (Enter on a region or a new segment), the code toolbar takes the focus: each new
-  // value focuses it again; 0 = no (with the mouse, the focus is not taken from anything).
-  const [codeFocus, setCodeFocus] = useState(0)
   // Audio or video segment being marked (remembered with its document: it does not carry over when switching
-  // documents) and, if open, the position of the code toolbar to code it.
-  const [avDraft, setAvDraft] = useState<{ sourceId: string; span: PendingSpan; rect: TextPick['rect'] | null } | null>(null)
+  // documents); `marking`: the panel to say what it is about is open.
+  const [avDraft, setAvDraft] = useState<{ sourceId: string; span: PendingSpan; marking: boolean } | null>(null)
   const avPending = avDraft?.sourceId === source.id ? avDraft.span : null
-  const avRect = avDraft?.sourceId === source.id ? avDraft.rect : null
-  const setAvRect = (rect: TextPick['rect'] | null) => setAvDraft((d) => (d ? { ...d, rect } : d))
+  const avMarking = avDraft?.sourceId === source.id && avDraft.marking && isComplete(avPending)
+  const setAvMarking = (marking: boolean) => setAvDraft((d) => (d ? { ...d, marking } : d))
   const [media, setMedia] = useState<{ url: string; durationMs: number } | null>(null)
   const durationMs = media && media.url === mediaUrl ? media.durationMs : null
   const trackRef = useRef<HTMLDivElement>(null)
@@ -73,9 +82,9 @@ export function DocumentView({
   const setTextPick = (t: Pick | null) => {
     setTextPickState(t)
     if (t) {
-      setCodeFocus(0)
       setRegionPick(null)
-      setAvRect(null)
+      setAvMarking(false)
+      if (activeSelectionId) closeQuote()
     }
   }
   const editRegion = (id: string, anchor: Extract<Anchor, { kind: 'pdf' | 'picture' }>, name?: string) => {
@@ -86,13 +95,8 @@ export function DocumentView({
     window.getSelection()?.removeAllRanges()
     setTextPickState(null)
     setRegionPick(d)
-    setCodeFocus((n) => (d.kb ? n + 1 : 0))
   }
 
-  const [marginPref, setMargin] = useMarginPref()
-  // The margin is for text documents: there it replaces the quote list (in PDFs, images and audio the quotes are
-  // regions or time segments, which the margin does not show).
-  const margin = marginPref && source.kind === 'text' && source.text !== undefined
   const activeGroup = activeSelectionId ? groups.find((g) => g.some((s) => s.id === activeSelectionId)) : undefined
   // “Quote 3:12”: fixed numbers of the document and of the quote (what is used to cite it in a memo or a report).
   const docNum = documentNumber(p, source.id)
@@ -100,7 +104,6 @@ export function DocumentView({
     const quote = quoteNumber(p, g)
     return quote && docNum ? { doc: docNum, quote } : undefined
   }
-  const closeQuote = () => go({ tab: 'documentos', sourceId: source.id })
   const [askDelete, setAskDelete] = useState<string | null>(null)
   const deleting = askDelete === source.id
   const quoteCount = sels.filter((q) => q.anchor.kind !== 'whole').length
@@ -109,7 +112,6 @@ export function DocumentView({
     start: (s.anchor as { start: number }).start,
     end: (s.anchor as { end: number }).end,
     color: selectionColor(p, s),
-    labels: codesOf(p, s).map((c) => ({ name: c.name, color: codeColor(c) })),
   })
   const textRanges = useMemo<Range[]>(() => sels.filter((s) => s.anchor.kind === 'text').map(toRange), [p, sels]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -168,45 +170,56 @@ export function DocumentView({
     if (r && (ms < r.beginMs - 50 || ms > r.endMs)) stopPlaying()
   }
 
-  /** Creates the quote for the selected text or the drawn region with these codes (or none) and leaves it active. */
-  const createQuote = (codeIds: string[], newCodes: Code[] = [], note?: string) => {
-    const ctx = { userId: edit.userId }
-    let cmd
-    let av = false
-    const transcript = textPick?.transcriptId ? source.transcripts.find((t) => t.id === textPick.transcriptId) : undefined
-    if (textPick && transcript) {
+  const pickedTranscript = textPick?.transcriptId ? source.transcripts.find((t) => t.id === textPick.transcriptId) : undefined
+  /** What is being marked now, if anything: its anchor, its name and its text. */
+  const marking = ((): { anchor: Anchor; name: string; text: string; where: string } | null => {
+    if (textPick && pickedTranscript) {
       const { start, end } = textPick
-      const anchor = { kind: 'transcript' as const, transcriptId: transcript.id, start, end, beginMs: timeAt(transcript, start), endMs: timeAt(transcript, end) }
-      cmd = cmdCreateQuotation(p, ctx, source.id, anchor, quotationName((transcript.text ?? '').slice(start, end)), codeIds, newCodes)
-    } else if (textPick) cmd = cmdCreateTextQuotation(p, ctx, source.id, textPick.start, textPick.end, codeIds, newCodes)
-    else if (regionPick) cmd = cmdCreateQuotation(p, ctx, source.id, regionPick.anchor, regionName(regionPick, sels), codeIds, newCodes)
-    else if (avRect && isComplete(avPending)) {
+      const text = (pickedTranscript.text ?? '').slice(start, end)
+      const beginMs = timeAt(pickedTranscript, start)
+      return { anchor: { kind: 'transcript', transcriptId: pickedTranscript.id, start, end, beginMs, endMs: timeAt(pickedTranscript, end) }, name: quotationName(text), text, where: beginMs === undefined ? tr('transcript', 'transcripción') : formatMs(beginMs) }
+    }
+    if (textPick && source.text !== undefined) {
+      const text = source.text.slice(textPick.start, textPick.end)
+      const n = paragraphAt(source.text, textPick.start)
+      return { anchor: { kind: 'text', start: textPick.start, end: textPick.end }, name: quotationName(text), text, where: tr(`paragraph ${n}`, `párrafo ${n}`) }
+    }
+    if (regionPick) return { anchor: regionPick.anchor, name: regionName(regionPick, sels), text: regionPick.text ?? '', where: regionPick.anchor.kind === 'pdf' ? tr(`page ${regionPick.anchor.page + 1}`, `página ${regionPick.anchor.page + 1}`) : tr('part of the image', 'parte de la imagen') }
+    if (avMarking && isComplete(avPending)) {
       const { beginMs, endMs } = avPending
-      cmd = cmdCreateQuotation(p, ctx, source.id, { kind: 'av', beginMs, endMs }, avQuoteName(source, beginMs, endMs), codeIds, newCodes)
-      av = true
-    } else return
-    edit.run(note ? { ...cmd, label: `${cmd.label} ${note}` } : cmd)
-    codeIds.forEach(edit.touchCode)
+      return { anchor: { kind: 'av', beginMs, endMs }, name: avQuoteName(source, beginMs, endMs), text: source.transcripts.map((t) => textBetween(t, beginMs, endMs)).find(Boolean) ?? '', where: avSpanLabel(beginMs, endMs) }
+    }
+    return null
+  })()
+  const dropPick = () => {
     window.getSelection()?.removeAllRanges()
     setTextPickState(null)
     setRegionPick(null)
-    setCodeFocus(0)
-    if (av) setAvDraft(null)
-    pick(cmd.quotationId)
+    setAvMarking(false)
   }
-  const pickRect =
-    textPick?.rect ??
-    (regionPick && { top: regionPick.screen.top, left: regionPick.screen.left, bottom: regionPick.screen.bottom, right: regionPick.screen.right }) ??
-    (avRect && isComplete(avPending) ? avRect : null)
-  const pickSource = textPick?.transcriptId ? source.transcripts.find((t) => t.id === textPick.transcriptId)?.text : source.text
-  const pickText =
-    textPick && pickSource !== undefined
-      ? pickSource.slice(textPick.start, textPick.end)
-      : regionPick
-        ? (regionPick.text ?? '')
-        : isComplete(avPending)
-          ? (source.transcripts.map((t) => textBetween(t, avPending.beginMs, avPending.endMs)).find(Boolean) ?? '')
-          : ''
+
+  /** Marks the passage with what was chosen for it, as a single change, and leaves it active. */
+  const mark = (m: Marking) => {
+    if (!marking) return
+    const ctx = { userId: edit.userId }
+    const args = [m.codeIds ?? [], m.newCode ? [m.newCode] : []] as const
+    const cmd = marking.anchor.kind === 'text' ? cmdCreateTextQuotation(p, ctx, source.id, marking.anchor.start, marking.anchor.end, ...args) : cmdCreateQuotation(p, ctx, source.id, marking.anchor, marking.name, ...args)
+    const after = applyOps(p, cmd.do)
+    const id = cmd.quotationId
+    const more =
+      m.note !== undefined
+        ? cmdUpdateQuotation(after, id, { description: m.note })
+        : m.finding && 'claim' in m.finding
+          ? cmdCreateFinding(ctx, m.finding.claim, { support: [id] })
+          : m.finding
+            ? cmdSetStance(after, m.finding.id, [id], m.finding.stance)
+            : null
+    const label = m.suggested ? `${cmd.label} ${tr('(suggested by the AI on this computer)', '(sugerido por la IA de este computador)')}` : cmd.label
+    edit.run(more ? combine(`${label} · ${more.label}`, [cmd, more]) : { ...cmd, label })
+    m.codeIds?.forEach(edit.touchCode)
+    if (avMarking) setAvDraft(null)
+    pick(id)
+  }
   const seek = (ms: number | undefined) => {
     const el = mediaRef.current
     if (!el || ms === undefined) return
@@ -244,26 +257,22 @@ export function DocumentView({
     const el = mediaRef.current
     return el ? el.currentTime * 1000 : (nowMs ?? 0)
   }
-  const openAvToolbar = (span: Span) => {
-    const track = trackRef.current
-    if (!track || durationMs === null) return
+  const openAvMarking = (span: Span) => {
     window.getSelection()?.removeAllRanges()
     setTextPickState(null)
-    setAvDraft({ sourceId: source.id, span, rect: spanRect(track, span, durationMs) })
+    if (activeSelectionId) closeQuote()
+    setAvDraft({ sourceId: source.id, span, marking: true })
   }
   const markAv = (which: 'begin' | 'end') => {
     if (durationMs === null) return
-    setCodeFocus(0)
     const next = markPending(avPending, which, Math.min(nowAt(), durationMs))
-    if (isComplete(next)) openAvToolbar(next)
-    else setAvDraft({ sourceId: source.id, span: next, rect: null })
+    if (isComplete(next)) openAvMarking(next)
+    else setAvDraft({ sourceId: source.id, span: next, marking: false })
   }
-  /** Where the pending segment is in the window now (the code toolbar follows it when the page scrolls). */
-  const followAv = () => (trackRef.current && durationMs !== null && isComplete(avPending) ? spanRect(trackRef.current, avPending, durationMs) : null)
   const adjustAv = (key: string, s: Span) => edit.run(cmdUpdateAvSpan(p, groupOf(key).map((q) => q.id), s.beginMs, s.endMs))
 
-  // I and O keys: mark start and end at the current time; Esc discards the segment (if the code toolbar is open, the
-  // first Esc closes the toolbar).
+  // I and O keys: mark start and end at the current time; Esc discards the segment (if its panel is open, the
+  // first Esc closes the panel).
   useEffect(() => {
     if (!isAv || durationMs === null) return
     const onKey = (e: KeyboardEvent) => {
@@ -274,89 +283,114 @@ export function DocumentView({
       if (k === 'i' || k === 'o') {
         e.preventDefault()
         markAv(k === 'i' ? 'begin' : 'end')
-      } else if (e.key === 'Escape' && avPending && !avRect) setAvDraft(null)
+      } else if (e.key === 'Escape' && avPending && !avMarking) setAvDraft(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // Esc outside a field: first it cancels “Delete document”; otherwise, it closes the quote card in the margin (the
-  // code toolbar, if open, closes earlier with its own Esc).
-  const quoteOpen = margin && !!activeGroup && activeGroup[0].anchor.kind === 'text'
+  // Esc outside a field: cancels “Delete document”, then the passage being marked, then closes the chosen phrase.
   useEffect(() => {
-    if (!deleting && !quoteOpen) return
+    if (!deleting && !marking && !activeGroup) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || pickRect) return
+      if (e.key !== 'Escape' || e.defaultPrevented) return
       const el = e.target as HTMLElement | null
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
       if (deleting) setAskDelete(null)
+      else if (marking) dropPick()
       else closeQuote()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+  const title = docLabel(source)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [details, setDetails] = useState<string | null>(null)
+  const inText = source.kind === 'text' && source.text !== undefined
+  const interview = isInterview(p, source)
+  const legend = inText ? labelsIn(p, source) : []
+  const show = (g: Selection[]) => {
+    pick(g[0].id)
+    playSel(g[0])
+  }
 
-  const listRef = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    listRef.current?.querySelector('.quote.active')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [activeSelectionId])
+  const right: ReactNode = marking ? (
+    <NewPhrase key={JSON.stringify(marking.anchor)} p={p} source={source} edit={edit} where={marking.where} text={marking.text} showText={marking.anchor.kind === 'pdf' || marking.anchor.kind === 'av'} onMark={mark} onCancel={dropPick} />
+  ) : activeGroup ? (
+    <>
+      <PhrasePanel key={activeGroup[0].id} p={p} source={source} group={activeGroup} num={numOf(activeGroup)} showText={activeGroup[0].anchor.kind !== 'text' && activeGroup[0].anchor.kind !== 'transcript'} go={go} edit={edit} onClose={closeQuote} />
+      {inText && <p className="tip wide-only">{tr('To mark another phrase, select it in the text.', 'Para marcar otra frase, selecciónala en el texto.')}</p>}
+    </>
+  ) : (
+    <>
+      <p className="tip first">{HOW_TO_MARK[source.kind]}</p>
+      {groups.length > 0 && (
+        <div className="wide-only">
+          <h4 className="again">{tr('Marked here', 'Marcadas aquí')}</h4>
+          <ol className="phrase-list">
+            {groups.map((g) => (
+              <li key={g[0].id}>
+                <button onClick={() => show(g)}>
+                  <span className="phrase-line">{quoteText(p, g[0]).trim() || g[0].name || quoteWhere(g[0], source)}</span>
+                  <small>
+                    {[...new Map(g.flatMap((q) => codesOf(p, q)).map((c) => [c.id, c])).values()].map((c) => (
+                      <span key={c.id} className="lab" style={{ ['--c' as string]: codeColor(c) }}>
+                        {c.name}
+                      </span>
+                    ))}
+                    {source.kind !== 'text' && <span>{quoteWhere(g[0], source)}</span>}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  )
 
   return (
-    <div className="docview">
-      <div className="doc-main">
-        <header className={`doc-head${margin ? ' with-margin' : ''}${source.kind !== 'text' ? ' wide' : ''}`}>
-          <div className="doc-title-row">
-            <span className="kind">{KIND[source.kind]}</span>
-            <div className="doc-tools">
-              {source.kind === 'text' && source.text !== undefined && (
-                <div className="seg doc-mode" role="group" aria-label={tr('How to view the quotes', 'Cómo ver las citas')}>
-                  <button
-                    className={`ghost small${margin ? ' on' : ''}`}
-                    aria-pressed={margin}
-                    title={tr('Codes next to the text, level with each quote', 'Los códigos al lado del texto, a la altura de cada cita')}
-                    onClick={() => setMargin(true)}
-                  >
-                    <PanelRight size={14} />
-                    {tr('Margin', 'Margen')}
-                  </button>
-                  <button
-                    className={`ghost small${margin ? '' : ' on'}`}
-                    aria-pressed={!margin}
-                    title={tr('All quotes in a list on the right', 'Todas las citas en una lista a la derecha')}
-                    onClick={() => setMargin(false)}
-                  >
-                    <List size={14} />
-                    {tr('List', 'Lista')}
-                  </button>
-                </div>
-              )}
-              <MoreMenu
-                label={tr('More document actions', 'Más acciones del documento')}
-                items={[
-                  ...(source.kind === 'text' && source.text !== undefined && fixing !== source.id
-                    ? [
-                        {
-                          label: tr('Correct the text', 'Corregir el texto'),
-                          hint: tr('Fix mistakes without losing the quotes', 'Arreglar errores sin perder las citas'),
-                          icon: PencilLine,
-                          onSelect: () => {
-                            setTextPick(null)
-                            setFixing(source.id)
-                          },
+    <Frame left={<Material p={p} go={go} activeId={source.id} />} leftLabel={title} right={right} sheet={!!marking || !!activeGroup} className={`read docview${inText ? '' : ' wide'}`}>
+        <header className="doc-head">
+          <div className="with-menu">
+            {renaming === source.id ? (
+              <DraftInput key={source.id} autoFocus className="title-edit" value={source.name} required onCommit={(v) => edit.run(cmdUpdateSource(p, source.id, { name: v }))} onDone={() => setRenaming(null)} />
+            ) : (
+              <h1 title={source.name}>{title}</h1>
+            )}
+            <MoreMenu
+              label={tr('More document actions', 'Más acciones del documento')}
+              items={[
+                ...(inText && fixing !== source.id
+                  ? [
+                      {
+                        label: tr('Correct the text', 'Corregir el texto'),
+                        hint: tr('Fix mistakes without losing the phrases', 'Arreglar errores sin perder las frases'),
+                        icon: PencilLine,
+                        onSelect: () => {
+                          dropPick()
+                          setFixing(source.id)
                         },
-                      ]
-                    : []),
-                  { label: tr('Delete document…', 'Eliminar documento…'), icon: Trash2, danger: true, onSelect: () => setAskDelete(source.id) },
-                ]}
-              />
-            </div>
+                      },
+                    ]
+                  : []),
+                { label: tr('Change the name', 'Cambiar el nombre'), icon: TextCursorInput, onSelect: () => setRenaming(source.id) },
+                { label: tr('Groups and variables', 'Grupos y variables'), hint: tr('Age, area, position… to compare later', 'Edad, zona, cargo… para comparar después'), icon: Info, onSelect: () => setDetails(source.id) },
+                {
+                  label: interview ? tr('It is not an interview', 'No es una entrevista') : tr('It is an interview', 'Es una entrevista'),
+                  hint: interview ? tr('It will not count in “Who says what”', 'No contará en «Quién dice qué»') : tr('It will count in “Who says what”', 'Contará en «Quién dice qué»'),
+                  icon: MessagesSquare,
+                  onSelect: () => edit.run(cmdSetDocRole(p, { userId: edit.userId }, source.id, interview ? 'other' : 'interview')),
+                },
+                { label: tr('Delete document…', 'Eliminar documento…'), icon: Trash2, danger: true, onSelect: () => setAskDelete(source.id) },
+              ]}
+            />
           </div>
-          <DraftInput key={source.id} className="title-edit" value={source.name} required onCommit={(v) => edit.run(cmdUpdateSource(p, source.id, { name: v }))} />
           {deleting && (
             <div className="doc-confirm" role="alertdialog" aria-label={tr('Delete document', 'Eliminar documento')}>
               <span>
                 {quoteCount
-                  ? tr(`“${source.name}” will be deleted with its ${quoteCount === 1 ? 'quote' : `${quoteCount} quotes`}. Codes and memos stay.`, `Se eliminará «${source.name}» con sus ${quoteCount} citas. Los códigos y memos quedan.`)
+                  ? tr(`“${source.name}” will be deleted with its ${quoteCount === 1 ? 'phrase' : `${quoteCount} phrases`}, also from your findings. Labels and memos stay.`, `Se eliminará «${source.name}» con ${quoteCount === 1 ? 'su frase' : `sus ${quoteCount} frases`}, también de tus hallazgos. Las etiquetas y los memos quedan.`)
                   : tr(`“${source.name}” will be deleted.`, `Se eliminará «${source.name}».`)}
               </span>
               <span className="doc-confirm-buttons">
@@ -377,8 +411,17 @@ export function DocumentView({
             </div>
           )}
           {source.description && <p className="muted">{source.description}</p>}
-          <DocumentDetails p={p} source={source} edit={edit} go={go} />
+          {details === source.id && <DocumentDetails p={p} source={source} edit={edit} go={go} onDone={() => setDetails(null)} />}
           <MemoChips p={p} ids={source.noteIds} go={go} />
+          {legend.length > 0 && (
+            <p className="legend" aria-label={tr('Labels in this text', 'Etiquetas en este texto')}>
+              {legend.map((c) => (
+                <span key={c.id} style={{ ['--c' as string]: codeColor(c) }}>
+                  {c.name}
+                </span>
+              ))}
+            </p>
+          )}
         </header>
 
         {source.kind === 'picture' && (
@@ -426,7 +469,7 @@ export function DocumentView({
                 faint={faint}
                 activeKey={activeKey}
                 pending={avPending}
-                coding={!!avRect}
+                coding={avMarking}
                 stopAtMs={playing?.endMs ?? null}
                 onKeepPlaying={stopPlaying}
                 onSeek={seek}
@@ -435,18 +478,11 @@ export function DocumentView({
                   playSel(p.selections[key])
                 }}
                 onAdjust={adjustAv}
-                onDraw={(span, rect) => {
-                  window.getSelection()?.removeAllRanges()
-                  setTextPickState(null)
-                  setCodeFocus(0)
-                  setAvDraft({ sourceId: source.id, span, rect })
-                }}
+                onDraw={openAvMarking}
                 onNudge={(span) => setAvDraft((d) => (d && d.sourceId === source.id ? { ...d, span } : d))}
                 onMark={markAv}
-                onCode={(kb) => {
-                  if (!isComplete(avPending)) return
-                  openAvToolbar(avPending)
-                  setCodeFocus((n) => (kb ? n + 1 : 0))
+                onCode={() => {
+                  if (isComplete(avPending)) openAvMarking(avPending)
                 }}
                 onCancel={() => setAvDraft(null)}
               />
@@ -473,17 +509,6 @@ export function DocumentView({
         {source.text !== undefined && (
           <>
             {source.kind === 'pdf' && <h3 className="section-title">{tr('Text extracted from the PDF', 'Texto extraído del PDF')}</h3>}
-            {margin &&
-              groups
-                .filter((g) => g[0].anchor.kind === 'whole')
-                .map((g) => (
-                  <ol key={g[0].id} className="quote-list whole-doc">
-                    <QuoteCard p={p} group={g} source={source} active={g.some((s) => s.id === activeSelectionId)} go={go} edit={edit} onClick={() => pick(g[0].id)} num={numOf(g)} />
-                  </ol>
-                ))}
-            {source.kind === 'text' && sels.length === 0 && fixing !== source.id && (
-              <p className="hint">{tr('Select a passage of the text to create your first quote.', 'Selecciona un fragmento del texto para crear tu primera cita.')}</p>
-            )}
             {fixing === source.id ? (
               <SegmentEditor
                 segments={paragraphSegments(source.text)}
@@ -499,27 +524,11 @@ export function DocumentView({
                 ranges={textRanges}
                 activeId={activeSelectionId}
                 onPick={pick}
-                prefix={source.id}
-                reveal={reveal}
+                reveal={reveal?.transcriptId ? undefined : reveal}
                 onSelectText={setTextPick}
-                margin={margin}
-                activeCard={
-                  margin && activeGroup && activeGroup[0].anchor.kind === 'text' ? (
-                    <QuoteCard
-                      key={activeGroup[0].id}
-                      p={p}
-                      group={activeGroup}
-                      source={source}
-                      active
-                      go={go}
-                      edit={edit}
-                      onClick={() => pick(activeGroup[0].id)}
-                      num={numOf(activeGroup)}
-                      onClose={closeQuote}
-                      inMargin
-                    />
-                  ) : undefined
-                }
+                numbered={inText}
+                isQuestion={inText ? (line) => isQuestionLine(source, line) : undefined}
+                picked={textPick && !textPick.transcriptId ? textPick : undefined}
               />
             )}
           </>
@@ -541,9 +550,9 @@ export function DocumentView({
               {t.text !== undefined && fixing !== t.id && (
                 <button
                   className="ghost small"
-                  title={tr('Correct mistakes in the transcript without losing the quotes', 'Corregir errores de la transcripción sin perder las citas')}
+                  title={tr('Correct mistakes in the transcript without losing the phrases', 'Corregir errores de la transcripción sin perder las frases')}
                   onClick={() => {
-                    setTextPick(null)
+                    dropPick()
                     setFixing(t.id)
                   }}
                 >
@@ -554,7 +563,7 @@ export function DocumentView({
                 label={tr('Remove', 'Quitar')}
                 question={(() => {
                   const n = sels.filter((q) => q.anchor.kind === 'transcript' && q.anchor.transcriptId === t.id).length
-                  return n ? tr(`It will be removed with its ${n === 1 ? 'quote' : `${n} quotes`}. Remove the transcript?`, `Se quitará con sus ${n} citas. ¿Quitar la transcripción?`) : tr('Remove the transcript?', '¿Quitar la transcripción?')
+                  return n ? tr(`It will be removed with its ${n === 1 ? 'phrase' : `${n} phrases`}. Remove the transcript?`, `Se quitará con ${n === 1 ? 'su frase' : `sus ${n} frases`}. ¿Quitar la transcripción?`) : tr('Remove the transcript?', '¿Quitar la transcripción?')
                 })()}
                 onConfirm={() => edit.run(cmdDeleteTranscript(p, source.id, t.id))}
               />
@@ -572,7 +581,6 @@ export function DocumentView({
             {t.text !== undefined && fixing !== t.id && (
               <HighlightedText
                 text={t.text}
-                prefix={t.id}
                 activeId={activeSelectionId}
                 onSelectText={(pk) => setTextPick(pk ? { ...pk, transcriptId: t.id } : null)}
                 playing={nowMs !== null && t.syncPoints.length ? spanAt(t, nowMs) : undefined}
@@ -581,97 +589,24 @@ export function DocumentView({
                   pick(id)
                   playSel(p.selections[id])
                 }}
+                picked={textPick?.transcriptId === t.id ? textPick : undefined}
+                reveal={reveal?.transcriptId === t.id ? reveal : undefined}
                 ranges={sels.filter((s) => s.anchor.kind === 'transcript' && s.anchor.transcriptId === t.id).map(toRange)}
               />
             )}
           </div>
         ))}
         {(source.kind === 'audio' || source.kind === 'video') && source.transcripts.length > 0 && <TranscriptLoader p={p} archive={archive} source={source} edit={edit} compact />}
-      </div>
-
-      {pickRect && (
-        <SelectionToolbar
-          p={p}
-          pickRect={pickRect}
-          selected={pickText}
-          recent={edit.recentCodeIds}
-          onCode={(codeId) => createQuote([codeId])}
-          onSuggested={(codeId) => createQuote([codeId], [], tr('(suggested by the AI on this computer)', '(sugerido por la IA de este computador)'))}
-          onCreateCode={(name) => {
-            const code = makeCode(name, undefined, nextColor(p))
-            createQuote([code.id], [code])
-          }}
-          onFree={() => createQuote([])}
-          follow={!textPick && !regionPick ? followAv : undefined}
-          below={!textPick && !regionPick}
-          focusKey={codeFocus}
-          onClose={() => {
-            setCodeFocus(0)
-            setTextPickState(null)
-            setRegionPick(null)
-            setAvRect(null)
-          }}
-        />
-      )}
-
-      {!margin && (
-        <aside className="quotes">
-          <h3>
-            {tr('Quotes', 'Citas')} <span className="muted">({groups.filter((g) => g[0].anchor.kind !== 'whole').length})</span>
-          </h3>
-          {groups.length === 0 && <p className="muted small">{tr('This document has no quotes.', 'Este documento no tiene citas.')}</p>}
-          <ol className="quote-list" ref={listRef}>
-            {groups.map((g) => (
-              <QuoteCard
-                key={g[0].id}
-                p={p}
-                group={g}
-                source={source}
-                active={g.some((s) => s.id === activeSelectionId)}
-                go={go}
-                edit={edit}
-                num={numOf(g)}
-                onClick={() => {
-                  pick(g[0].id)
-                  playSel(g[0])
-                }}
-              />
-            ))}
-          </ol>
-        </aside>
-      )}
-    </div>
+    </Frame>
   )
 }
 
-const MARGIN_KEY = 'margen-codigos'
-
-/** Code margin preference (on by default), remembered in this browser. */
-function useMarginPref(): [boolean, (v: boolean) => void] {
-  const [on, setOn] = useState(() => {
-    try {
-      return localStorage.getItem(MARGIN_KEY) !== '0'
-    } catch {
-      return true
-    }
-  })
-  const set = (v: boolean) => {
-    setOn(v)
-    try {
-      localStorage.setItem(MARGIN_KEY, v ? '1' : '0')
-    } catch {
-      // no storage: the preference lasts as long as the session
-    }
-  }
-  return [on, set]
-}
-
-const KIND: Record<Source['kind'], string> = {
-  text: tr('Text', 'Texto'),
-  pdf: 'PDF',
-  picture: tr('Image', 'Imagen'),
-  audio: tr('Audio', 'Audio'),
-  video: tr('Video', 'Video'),
+const HOW_TO_MARK: Record<Source['kind'], string> = {
+  text: tr('To mark a phrase, select it in the text. Click a marked one to see it here.', 'Para marcar una frase, selecciónala en el texto. Toca una marcada para verla aquí.'),
+  pdf: tr('To mark something, drag over it on the page. Click a marked phrase to see it here.', 'Para marcar algo, arrastra sobre la página. Toca una frase marcada para verla aquí.'),
+  picture: tr('To mark a part of the image, drag over it. Click a marked part to see it here.', 'Para marcar una parte de la imagen, arrastra sobre ella. Toca una marcada para verla aquí.'),
+  audio: tr('To mark a part, drag over the timeline or select it in the transcript.', 'Para marcar una parte, arrastra sobre la línea de tiempo o selecciónala en la transcripción.'),
+  video: tr('To mark a part, drag over the timeline or select it in the transcript.', 'Para marcar una parte, arrastra sobre la línea de tiempo o selecciónala en la transcripción.'),
 }
 
 /** Name of a new region: the PDF text it covers or, if there is none, “Region N” (N = next one in the document). */

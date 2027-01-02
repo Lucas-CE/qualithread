@@ -43,8 +43,8 @@ describe('Coming from ATLAS.ti: equivalents', () => {
     const byId = (id: string) => EQUIVALENCES.find((e) => e.id === id)!
     expect(placeOf(byId('query-tool'))).toBe('Analysis › Find quotes')
     expect(placeOf(byId('tabla'))).toBe('Analysis › Codes × documents')
-    expect(placeOf(byId('fusionar-codigos'))).toBe('Codes, on the code page')
-    expect(placeOf(byId('exportar-proyecto'))).toBe('Top bar › Export')
+    expect(placeOf(byId('fusionar-codigos'))).toBe('Labels (codes), on the code page')
+    expect(placeOf(byId('exportar-proyecto'))).toBe('More › Export')
     expect(placeOf(byId('smart-codes'))).toBe('Not available yet')
   })
 
