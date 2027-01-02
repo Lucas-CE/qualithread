@@ -154,13 +154,19 @@ describe('analysis log', () => {
     expect(historyKind('Delete code Load')).toBe('codigos')
   })
 
+  it('the question, the findings and the chapter have their own group, also in projects of the other language', () => {
+    for (const label of ['Research question: Why?', 'New finding: Code is hard', 'Does not fit: Networks', 'Escribir: Cómo hice el análisis', 'Lo sostiene: Crear memo', 'Ordenar el capítulo', 'Undo: Edit finding: x']) expect(historyKind(label), label).toBe('hallazgos')
+    expect(historyKind('Remove the mark')).toBe('codificacion')
+    expect(historyKind('Crear cita libre')).toBe('codificacion')
+  })
+
   it('classifies coding and adjusting audio or video segments', () => {
     const audio = makeMediaSource({}, 'audio', 'Entrevista 09', { declaredPath: 'e09.mp3', scheme: 'internal', status: 'ok' })
     let p = applyOps(newProject('Tramos'), cmdAddSources([audio])!.do)
     const code = makeCode('Silencio')
     const create = cmdCreateQuotation(p, {}, audio.id, { kind: 'av', beginMs: 65_000, endMs: 72_000 }, 'Tramo 1:05 – 1:12', [code.id], [code])
     expect(create.label).toBe('Code (segment) with Silencio')
-    expect(cmdCreateQuotation(p, {}, audio.id, { kind: 'av', beginMs: 0, endMs: 1000 }, 'x', []).label).toBe('Create free quote (segment)')
+    expect(cmdCreateQuotation(p, {}, audio.id, { kind: 'av', beginMs: 0, endMs: 1000 }, 'x', []).label).toBe('Mark a phrase (segment)')
     p = applyOps(p, create.do)
     const adjust = cmdUpdateAvSpan(p, [create.quotationId], 64_000, 72_000)!
     const move = cmdUpdateAvSpan(p, [create.quotationId], 70_000, 77_000)!

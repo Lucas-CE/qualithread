@@ -11,9 +11,10 @@ export interface HistoryEntry {
   label: string
 }
 
-export type HistoryKind = 'codigos' | 'codificacion' | 'relaciones' | 'memos' | 'documentos' | 'grupos' | 'proyecto'
+export type HistoryKind = 'hallazgos' | 'codigos' | 'codificacion' | 'relaciones' | 'memos' | 'documentos' | 'grupos' | 'proyecto'
 
 export const HISTORY_KINDS: { id: HistoryKind; label: string }[] = [
+  { id: 'hallazgos', label: tr('Question and findings', 'Pregunta y hallazgos') },
   { id: 'codigos', label: tr('Codebook', 'Libro de códigos') },
   { id: 'codificacion', label: tr('Coding', 'Codificación') },
   { id: 'relaciones', label: tr('Networks and relations', 'Redes y relaciones') },
@@ -25,6 +26,9 @@ export const HISTORY_KINDS: { id: HistoryKind; label: string }[] = [
 
 // The labels are saved with the project, so the history of one project can have some in each language.
 const RULES: [RegExp, HistoryKind][] = [
+  // The study: what is written by the person always goes after a colon.
+  [/^(Research question|Smaller question|New finding|Edit finding|Delete finding|Take a phrase out of|Does not fit|Supports|Write|New part|Rename to|Delete): |^(Write down what I believe before reading|Reorder the chapter)$/, 'hallazgos'],
+  [/^(Pregunta de investigación|Pregunta más chica|Nuevo hallazgo|Editar hallazgo|Borrar hallazgo|Sacar una frase de|No calza|Lo sostiene|Escribir|Nueva parte|Cambiar a|Borrar): |^(Anotar lo que creo antes de leer|Ordenar el capítulo)$/, 'hallazgos'],
   // The most specific first (their labels carry the text of a quote and could match more general rules).
   [/^(Link quotes|Reverse the link|Change the link|Remove the link)/, 'relaciones'],
   [/^(Vincular citas|Invertir el vínculo|Cambiar el vínculo|Quitar el vínculo)/, 'relaciones'],
@@ -36,8 +40,8 @@ const RULES: [RegExp, HistoryKind][] = [
   [/^(Pseudonymize|Seudonimizar) /, 'documentos'],
   [/^(Create code|Rename code|Edit the definition|Move (?!region “|segment “).* (inside|to the top level)|Change the color|Merge|Delete code)/, 'codigos'],
   [/^(Crear código|Renombrar código|Editar la definición|Mover .* (dentro de|al nivel superior)|Cambiar el color|Fusionar|Eliminar código)/, 'codigos'],
-  [/^(Code |Auto-code|Remove .+ from “|Remove .+ from the quote|Create free quote|Bring in the work of)/, 'codificacion'],
-  [/^(Codificar|Autocodificar|Quitar .+ de «|Quitar .+ de la cita|Crear cita libre|Traer el trabajo de)/, 'codificacion'],
+  [/^(Code |Auto-code|Remove .+ from “|Remove .+ from the quote|Create free quote|Mark a phrase|Remove the mark|Bring in the work of)/, 'codificacion'],
+  [/^(Codificar|Autocodificar|Quitar .+ de «|Quitar .+ de la cita|Crear cita libre|Marcar una frase|Quitar la marca|Traer el trabajo de)/, 'codificacion'],
   [/^(Relate|Delete the relation|Delete the arrow|Rename relation|Change the direction|Reverse the relation|Create network|Rename network|Delete network|Add .* to the network|Remove .* from the network|Move in the network|Arrange the network)/, 'relaciones'],
   [/^(Relacionar|Borrar la relación|Borrar la flecha|Renombrar relación|Cambiar el sentido|Invertir la relación|Crear red|Renombrar red|Eliminar red|Agregar .* a la red|Quitar .* de la red|Mover en la red|Ordenar la red)/, 'relaciones'],
   [/^((Create|Edit|Delete) memo|(Crear|Editar|Eliminar) memo)/, 'memos'],
