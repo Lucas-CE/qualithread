@@ -116,7 +116,7 @@ export function AgreementView({
                 {coders.length === 0
                   ? 'There are no codings yet.'
                   : coders[0].id === SIN_AUTOR
-                    ? `So far all the codings belong to this project (with no author name${edit.userId ? '' : '; choose “Who is coding?” in the bar above so that what you code from now on is under your name'}).`
+                    ? `So far all the codings belong to this project (with no author name${edit.userId ? '' : '; choose “Who is coding?” in the More menu so that what you code from now on is under your name'}).`
                     : `So far everything was coded by ${coders[0].name}.`}{' '}
                 Bring in the other person's work with the button above.
               </>,
@@ -125,7 +125,7 @@ export function AgreementView({
                 {coders.length === 0
                   ? 'Todavía no hay codificaciones.'
                   : coders[0].id === SIN_AUTOR
-                    ? `Por ahora todas las codificaciones son de este proyecto (sin nombre de autor${edit.userId ? '' : '; elige «¿Quién codifica?» en la barra de arriba para que lo que sigas codificando quede a tu nombre'}).`
+                    ? `Por ahora todas las codificaciones son de este proyecto (sin nombre de autor${edit.userId ? '' : '; elige «¿Quién codifica?» en el menú Más para que lo que sigas codificando quede a tu nombre'}).`
                     : `Por ahora todo lo codificó ${coders[0].name}.`}{' '}
                 Trae el trabajo del otro con el botón de arriba.
               </>,

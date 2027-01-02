@@ -309,7 +309,7 @@ export function TextEditor({
     <div className="text-editor">
       <div
         ref={root}
-        className={`written${empty ? ' empty' : ''}`}
+        className={`written${empty ? ' unwritten' : ''}`}
         contentEditable
         suppressContentEditableWarning
         role="textbox"

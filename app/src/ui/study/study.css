@@ -976,7 +976,7 @@
   margin-left: 22px;
   color: var(--text-2);
 }
-.written.empty::before {
+.written.unwritten::before {
   content: attr(data-placeholder);
   position: absolute;
   inset: 0 0 auto;
@@ -1383,6 +1383,10 @@
   .study-right {
     grid-column: 1;
     padding-inline: 16px;
+  }
+  .study .finding-line small {
+    display: block;
+    margin: 2px 0 0;
   }
   .study h1,
   .title-field.h1,

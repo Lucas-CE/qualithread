@@ -72,7 +72,7 @@ export function cmdCreateQuotation(
   const names = codeIds.map((id) => p.codes[id]?.name ?? newCodes.find((c) => c.id === id)?.name).join(', ')
   const label = codeIds.length
     ? tr(`Code${what} with ${names}`, `Codificar${what} con ${names}`)
-    : tr(`Create free quote${what}`, `Crear cita libre${what}`)
+    : tr(`Mark a phrase${what}`, `Marcar una frase${what}`)
   return { label, do: doOps, undo, quotationId: q.id }
 }
 

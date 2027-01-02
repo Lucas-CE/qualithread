@@ -363,7 +363,7 @@ export const EQUIVALENCES: Equivalence[] = [
     aka: ['Backup', 'Project Backup', 'instantánea', 'copia de seguridad', 'copias de seguridad', 'respaldo'],
     here: tr('Backups', 'Copias de seguridad'),
     spot: nav({ tab: 'resumen', section: 'copias' }),
-    note: tr('Automatic (on opening and every 10 minutes with changes) and restored from the overview; for a copy outside the browser, Export.', 'Automáticas (al abrir y cada 10 minutos con cambios) y se restauran desde la portada; para una copia fuera del navegador, Exportar.'),
+    note: tr('Automatic (on opening and every 10 minutes with changes) and restored from Project and copies; for a copy outside the browser, Export.', 'Automáticas (al abrir y cada 10 minutos con cambios) y se restauran desde Proyecto y copias; para una copia fuera del navegador, Exportar.'),
   },
   {
     id: 'encuestas',
@@ -384,7 +384,7 @@ export function placeOf(e: Equivalence): string {
   else if (s.nav.tab === 'analisis') {
     const view = s.nav.view ?? 'citas'
     base = `${TAB_LABEL.analisis} › ${ANALYSIS_VIEWS.find((v) => v.id === view)?.label ?? view}`
-  } else if (s.nav.tab === 'resumen') base = tr('Project overview', 'Portada del proyecto')
+  } else if (s.nav.tab === 'resumen') base = tr('More › Project and copies', 'Más › Proyecto y copias')
   else base = TAB_LABEL[s.nav.tab]
   if (e.button && e.button !== e.here) base += tr(` › “${e.button}”`, ` › «${e.button}»`)
   if (e.inside) base += `, ${e.inside}`

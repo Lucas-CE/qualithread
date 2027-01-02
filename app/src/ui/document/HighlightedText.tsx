@@ -92,8 +92,23 @@ export function HighlightedText({
     if (!el || !box) return
     const at = el.getBoundingClientRect()
     const view = box.getBoundingClientRect()
+    if (sheetOver(root.current!)) return
     if (at.top < view.top + 8 || at.top > view.top + box.clientHeight * 0.8) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [activeId, active?.start]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On a phone the panel of the phrase comes up from the bottom: the phrase is left above it.
+  const shown = picked ?? active
+  useEffect(() => {
+    const sheet = root.current && sheetOver(root.current)
+    const box = root.current && scrollParent(root.current)
+    if (!shown || !sheet || !box) return
+    const at = spanRange(root.current!, shown)?.getBoundingClientRect()
+    if (!at) return
+    const top = box.getBoundingClientRect().top + 12
+    const bottom = sheet.getBoundingClientRect().top - 12
+    if (at.top >= top && at.bottom <= bottom) return
+    box.scrollBy({ top: at.top - Math.max(top, bottom - at.height), behavior: 'smooth' })
+  }, [shown?.start, shown?.end]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!reveal || !root.current) return
@@ -195,6 +210,12 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
     if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p
   }
   return null
+}
+
+/** The panel of the phrase, when it covers the bottom of the text instead of being at its side. */
+function sheetOver(root: HTMLElement): HTMLElement | undefined {
+  const panel = root.closest('.study')?.querySelector<HTMLElement>('.study-right')
+  return panel && getComputedStyle(panel).position === 'sticky' ? panel : undefined
 }
 
 const spansOf = (root: HTMLElement) => root.querySelectorAll<HTMLElement>('[data-start]')
