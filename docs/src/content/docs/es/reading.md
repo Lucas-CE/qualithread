@@ -26,4 +26,4 @@ La lupa busca en las palabras de tus archivos y en tus etiquetas, hallazgos y no
 
 ## Deshacer
 
-Usa la flecha de arriba o `Ctrl Z` (`⌘ Z` en Mac). Sirve mientras el proyecto está abierto. Para volver más atrás están las [copias de seguridad](/es/privacy/).
+Usa la flecha de arriba o `Ctrl Z` (`⌘ Z` en Mac). Sirve mientras el proyecto está abierto. Para volver más atrás están las [copias de seguridad](/qualithread/es/privacy/).

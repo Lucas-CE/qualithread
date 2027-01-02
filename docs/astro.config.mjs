@@ -1,7 +1,10 @@
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
 
+// GitHub Pages serves the site inside /qualithread/, so links written by hand in the pages start with it too.
 export default defineConfig({
+  site: 'https://lucas-ce.github.io',
+  base: '/qualithread',
   integrations: [
     starlight({
       title: 'Qualithread',

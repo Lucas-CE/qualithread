@@ -15,7 +15,7 @@ the data on the user's computer. The interface is in English and Spanish.
 To add a text to the interface, write it in both languages with `tr('Open', 'Abrir')`, from `app/src/i18n.ts`.
 The choice is saved in the browser; what people write in their projects is never translated.
 
-**[See what it does](https://qualithread.lucascarrasco.cl)** · **[Open the app](https://analisis-cualitativo-seven.vercel.app)**
+**[See what it does](https://qualithread.lucascarrasco.cl)** · **[Open the app](https://analisis-cualitativo-seven.vercel.app)** · **[Read the guide](https://lucas-ce.github.io/qualithread/)**
 
 ![Qualithread: a finding with the phrases that support it](https://qualithread.lucascarrasco.cl/img/en-share.png)
 

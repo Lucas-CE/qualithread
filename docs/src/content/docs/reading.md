@@ -26,4 +26,4 @@ The magnifying glass searches the words of your files, and your labels, findings
 
 ## Undo
 
-Use the arrow at the top or `Ctrl Z` (`⌘ Z` on a Mac). Undo lasts while the project is open. To go further back, there are [backups](/privacy/).
+Use the arrow at the top or `Ctrl Z` (`⌘ Z` on a Mac). Undo lasts while the project is open. To go further back, there are [backups](/qualithread/privacy/).
