@@ -17,7 +17,7 @@ The choice is saved in the browser; what people write in their projects is never
 
 **[See what it does](https://qualithread.lucascarrasco.cl)** · **[Open the app](https://analisis-cualitativo-seven.vercel.app)**
 
-![Qualithread: interview on the page, with coded phrases](https://qualithread.lucascarrasco.cl/img/en-share.png)
+![Qualithread: a finding with the phrases that support it](https://qualithread.lucascarrasco.cl/img/en-share.png)
 
 | Folder | What is in it |
 |---|---|
