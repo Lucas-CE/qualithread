@@ -71,7 +71,9 @@ function num(v: string | undefined, fallback = 0): number {
 
 /** Normalized GUID: lowercase, without braces or spaces. */
 export function normGuid(g: string | undefined | null): string {
-  return (g ?? '').trim().replace(/^\{|\}$/g, '').toLowerCase()
+  const id = (g ?? '').trim().replace(/^\{|\}$/g, '').toLowerCase()
+  // “constructor” is not a guid, and as a key it would find what every object has.
+  return id in {} ? `${id}-` : id
 }
 
 function guidOf(el: El): string {

@@ -145,7 +145,8 @@ export function TextEditor({
   /** last place of the cursor here, to insert at after clicking a button somewhere else */
   const caret = useRef<globalThis.Range | null>(null)
   const change = useRef(onChange)
-  const [note, setNote] = useState<HTMLElement | null>(null)
+  const [note, setNote] = useState<{ el: HTMLElement; n: number } | null>(null)
+  const opened = useRef(0)
   const [empty, setEmpty] = useState(false)
 
   useEffect(() => {
@@ -193,6 +194,14 @@ export function TextEditor({
       const now = showFact(p, f.dataset.fact!)
       if (f.textContent !== now) f.textContent = now
     }
+    for (const f of root.current?.querySelectorAll<HTMLElement>('[data-q]') ?? []) {
+      const id = f.dataset.q!
+      if (!p.selections[id]) continue
+      const said = f.querySelector('.fact')
+      const where = f.querySelector('figcaption')
+      if (said && said.textContent !== quoted(phraseText(p, id))) said.textContent = quoted(phraseText(p, id))
+      if (where && where.textContent !== citation(p, id)) where.textContent = citation(p, id)
+    }
   }, [p])
 
   // Nothing written is lost when leaving the screen, switching tabs or closing the window.
@@ -219,6 +228,11 @@ export function TextEditor({
     }
   }, [save])
 
+  const openNote = (el: HTMLElement) => {
+    // One that was left without writing anything does not stay as a number with nothing behind.
+    if (note && note.el !== el && !note.el.dataset.note?.trim()) note.el.remove()
+    setNote({ el, n: ++opened.current })
+  }
   const remember = () => {
     const sel = window.getSelection()
     if (sel?.rangeCount && root.current?.contains(sel.anchorNode)) caret.current = sel.getRangeAt(0).cloneRange()
@@ -270,7 +284,7 @@ export function TextEditor({
     addNote() {
       const n = noteNode('')
       insertInline(n)
-      setNote(n)
+      openNote(n)
     },
     insertFact(k) {
       insertInline(factNode(p, k))
@@ -295,7 +309,7 @@ export function TextEditor({
   const onClick = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement
     const sup = t.closest<HTMLElement>('[data-note]')
-    if (sup) return setNote(sup)
+    if (sup) return openNote(sup)
     const act = t.closest<HTMLElement>('[data-act]')?.dataset.act
     const figure = t.closest<HTMLElement>('[data-q]')
     if (!act || !figure) return
@@ -341,13 +355,18 @@ export function TextEditor({
       />
       {note && (
         <NoteField
-          key={note.dataset.note}
-          text={note.dataset.note ?? ''}
+          key={note.n}
+          text={note.el.dataset.note ?? ''}
+          onWrite={(v) => {
+            note.el.dataset.note = v.trim()
+            note.el.title = v.trim()
+            touched()
+          }}
           onDone={(v) => {
-            if (v === undefined || !v.trim()) note.remove()
+            if (!v?.trim()) note.el.remove()
             else {
-              note.dataset.note = v.trim()
-              note.title = v.trim()
+              note.el.dataset.note = v.trim()
+              note.el.title = v.trim()
             }
             setNote(null)
             touched('now')
@@ -359,13 +378,17 @@ export function TextEditor({
 }
 const NONE: Placed[] = []
 
-function NoteField({ text, onDone }: { text: string; onDone: (v?: string) => void }) {
+/** What is typed is already in the text, so leaving without “Done” loses nothing. */
+function NoteField({ text, onWrite, onDone }: { text: string; onWrite: (v: string) => void; onDone: (v?: string) => void }) {
   const [v, setV] = useState(text)
   return (
     <div className="note-edit">
       <label>
         <span>{tr('Footnote', 'Nota al pie')}</span>
-        <GrowingText autoFocus value={v} onChange={setV} onEnter={() => onDone(v)} onEscape={() => onDone(text)} placeholder={tr('For example: the reference of a book.', 'Por ejemplo: la referencia de un libro.')} />
+        <GrowingText autoFocus value={v} onChange={(x) => {
+            setV(x)
+            onWrite(x)
+          }} onEnter={() => onDone(v)} onEscape={() => onDone(text)} placeholder={tr('For example: the reference of a book.', 'Por ejemplo: la referencia de un libro.')} />
       </label>
       <div className="ask-buttons">
         <button className="primary small" onClick={() => onDone(v)}>

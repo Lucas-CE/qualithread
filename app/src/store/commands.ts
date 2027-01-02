@@ -138,6 +138,13 @@ export function cmdUpdateRegion(p: Project, quotationId: string, anchor: RegionA
 }
 
 /** Deletes the quote with its codings and links to memos (the memos are kept). */
+/** Links a memo again to what it had, in the same place of its list. */
+export function relink(note: Note, targetId: string): Op[] {
+  const link = (op: 'putMemoLink' | 'delMemoLink', t: string): Op => ({ op, noteId: note.id, targetId: t })
+  const at = note.targetIds.indexOf(targetId)
+  return [link('putMemoLink', targetId), ...(at < 0 ? [] : note.targetIds.slice(at + 1).flatMap((t) => [link('delMemoLink', t), link('putMemoLink', t)]))]
+}
+
 export function cmdDeleteQuotation(p: Project, quotationId: string): Command | null {
   const q = p.selections[quotationId]
   if (!q) return null
@@ -151,7 +158,7 @@ export function cmdDeleteQuotation(p: Project, quotationId: string): Command | n
   }
   for (const nid of q.noteIds) {
     doOps.push({ op: 'delMemoLink', noteId: nid, targetId: q.id })
-    undo.push({ op: 'putMemoLink', noteId: nid, targetId: q.id })
+    undo.push(...relink(p.notes[nid], q.id))
   }
   const gone = new Set([q.id, ...pushLinkCleanup(p, new Set([q.id]), doOps, undo)])
   pushGraphCleanup(p, gone, new Map(), doOps, undo)

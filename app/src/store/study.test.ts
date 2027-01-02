@@ -174,3 +174,95 @@ describe('written text', () => {
     expect(methodDraft(t.p)).toContain('{{belief}}')
   })
 })
+
+describe('what the review of the new screens found', () => {
+  const wait = () => new Promise((r) => setTimeout(r, 3))
+
+  it('pseudonyms reach a name half in bold, keep the footnotes whole and change the name of the project', () => {
+    const t = setup()
+    t.go(cmdUpdateFinding(t.p, t.f, { explanation: 'Dijo **Ana** Rojas[^Charla con Ana Rojas, 2020] que *sí*.' }))
+    const before = t.p
+    const named = { ...t.p, name: 'Por qué se fue Ana Rojas' }
+    const c = cmdPseudonymize(named, [{ term: 'Ana Rojas', by: '[Persona 1]' }])!
+    const p = applyOps(named, c.do)
+    expect(parseText(findingOf(p, t.f)!.explanation)[0].inline).toEqual([
+      { t: 'text', text: 'Dijo ' },
+      { t: 'text', text: '[Persona 1]', b: true },
+      { t: 'note', text: 'Charla con [Persona 1], 2020' },
+      { t: 'text', text: ' que ' },
+      { t: 'text', text: 'sí', i: true },
+      { t: 'text', text: '.' },
+    ])
+    expect(p.name).toBe('Por qué se fue [Persona 1]')
+    expect(JSON.stringify(p)).not.toContain('Rojas')
+    expect(applyOps(p, c.undo).name).toBe(named.name)
+    expect(findingOf(applyOps(p, c.undo), t.f)!.explanation).toBe(findingOf(before, t.f)!.explanation)
+  })
+
+  it('undoing keeps the order of the findings and of their phrases, also after saving', async () => {
+    const t = setup()
+    await wait()
+    const b = cmdCreateFinding({}, 'Otro', { support: [t.q1, t.q2] })!
+    t.go(b)
+    const order = () => [chapterOf(t.p).map((x) => x.id), findingOf(t.p, b.noteId)!.support]
+    const was = order()
+    for (const make of [() => cmdDeleteStudyNote(t.p, t.f)!, () => cmdDeleteQuotation(t.p, t.q1)!, () => cmdSetStance(t.p, b.noteId, [t.q1], null)!]) {
+      const c = make()
+      t.go(c)
+      t.go({ ...c, do: c.undo })
+      expect(order(), c.label).toEqual(was)
+    }
+    const db = nodeDb()
+    await saveProject(db, t.p, 'x')
+    const c = cmdDeleteQuotation(t.p, t.q1)!
+    await undo(db, await run(db, t.p, c), c)
+    expect(findingOf((await loadProject(db)).project, b.noteId)!.support).toEqual(was[1])
+  })
+
+  it('bringing in other work hides nothing: a second method text, new phrases and other claims', () => {
+    const t = setup()
+    t.go(cmdWriteSection(t.p, {}, METHOD, { text: 'El mío' }))
+    const other = setup()
+    other.go(cmdWriteSection(other.p, {}, METHOD, { text: 'El de ella' }))
+    const both = applyOps(t.p, planMerge(t.p, other.p, { otherName: 'Otra' }).command.do)
+    expect(JSON.stringify(chapterDoc(both))).toContain('El mío')
+    expect(JSON.stringify(chapterDoc(both))).toContain('El de ella')
+
+    // The same finding on both sides, changed on the other.
+    let copy = t.p
+    const q = cmdCreateTextQuotation(copy, {}, t.s.id, 4, 15, [])
+    for (const c of [q, () => cmdSetStance(copy, t.f, [q.quotationId], 'against')!, () => cmdUpdateFinding(copy, t.f, { claim: 'Es otra cosa' })!]) copy = applyOps(copy, (typeof c === 'function' ? c() : c).do)
+    const plan = planMerge(t.p, copy, { otherName: 'Otra' })
+    const p = applyOps(t.p, plan.command.do)
+    expect(findingOf(p, t.f)!.against).toContain(q.quotationId)
+    expect(findingOf(p, t.f)!.claim).toBe('Es compañía')
+    expect(plan.summary.conflictos.join()).toContain('Es otra cosa')
+    expect(findingOf(applyOps(p, plan.command.undo), t.f)).toEqual(findingOf(t.p, t.f))
+  })
+
+  it('any mix of bold and italics reads back the same', () => {
+    let seed = 7
+    const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length]
+    const see = (ps: ReturnType<typeof parseText>) => ps.map((x) => [x.kind, x.inline.flatMap((y) => (y.t === 'text' ? [...y.text].filter((c) => c.trim()).map((c) => c + (y.b ? 'b' : '') + (y.i ? 'i' : '')) : [JSON.stringify(y)]))])
+    for (let n = 0; n < 4000; n++) {
+      const inline = Array.from({ length: 1 + (n % 5) }, () =>
+        pick([0, 0, 0, 1, 2]) === 1
+          ? { t: 'note' as const, text: pick(['ibid.', 'a ] b', 'c\\', '[x]']) }
+          : { t: 'text' as const, text: pick(['x', 'hola ', ' y', 'C:\\', '*', '**', '[', '{{a}}', '[^z]', 'a * b', '\\*', '> q', '## t', 'fin.']), ...(pick([0, 1]) ? { b: true } : {}), ...(pick([0, 1]) ? { i: true } : {}) },
+      )
+      const text = writeText([{ kind: 'p', inline }])
+      expect(see(parseText(text)), JSON.stringify(inline)).toEqual(see(inline.some((x) => x.text.trim()) ? [{ kind: 'p', inline }] : []))
+    }
+  })
+
+  it('a phrase that does not fit still does not fit after exporting, with ids that are not guids', async () => {
+    const t = setup()
+    t.go(cmdUpdateFinding(t.p, t.f, { explanation: 'Uno', placed: [{ q: t.q2, after: 1 }] }))
+    const p: Project = JSON.parse(JSON.stringify(t.p).replaceAll(t.q2, 'quote_7').replaceAll(t.f, 'finding_1'))
+    const method = cmdWriteSection(p, {}, METHOD, { text: 'Antes decía {{before:finding_1}}.' })!
+    const back = (await importRefiQda({ fileName: 'x.qdpx', data: (await exportQdpx(applyOps(p, method.do), { has: () => false, read: async () => new Uint8Array() })).bytes.slice().buffer })).project
+    const f = findingsOf(back)[0]
+    expect([f.support.length, f.against.length, f.placed.length]).toEqual([1, 1, 1])
+    expect(chapterOf(back).find((x) => x.kind === 'method')!.note!.text).toContain(f.id)
+  })
+})

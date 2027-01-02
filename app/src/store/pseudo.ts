@@ -1,13 +1,14 @@
 // Pseudonymize the project: names are replaced in the text of documents and transcripts (with the quotes and sync
 // points placed again) and in names, comments, memos and definitions. A single undo.
 
+import { replaceWritten } from '../analysis/chapter.ts'
 import { pseudonymize, replacementChanges, type Replacement } from '../analysis/pseudo.ts'
 import { locale, tr } from '../i18n.ts'
 import type { Project, Source } from '../qdpx/model.ts'
 import { applyChanges, mapThrough, type TextChange } from '../qdpx/textEdit.ts'
 import { quotationName } from './commands.ts'
 import type { Command, Op } from './ops.ts'
-import { swapStudyTexts } from './study.ts'
+import { studyData, swapStudyTexts } from './study.ts'
 
 export interface PseudoStats {
   /** occurrences replaced in the text of documents and transcripts */
@@ -87,7 +88,9 @@ export function cmdPseudonymize(p: Project, reps: Replacement[]): (Command & Pse
     }
   }
   for (const n of Object.values(p.notes)) {
-    const next = { ...n, name: swap(n.name)!, text: swap(n.text)!, description: swapStudyTexts(n.description, (s) => pseudonymize(s, live)) }
+    const kind = studyData(n)?.kind
+    const text = kind === 'finding' || kind === 'section' ? replaceWritten(n.text, (s) => replacementChanges(s, live)) : swap(n.text)!
+    const next = { ...n, name: swap(n.name)!, text, description: swapStudyTexts(n.description, (s) => pseudonymize(s, live)) }
     if (next.name !== n.name || next.text !== n.text || next.description !== n.description) {
       stats.fields++
       doOps.push({ op: 'putNote', note: next })
@@ -102,10 +105,11 @@ export function cmdPseudonymize(p: Project, reps: Replacement[]): (Command & Pse
       undo.unshift({ op: 'putCode', code: c })
     }
   }
+  const name = swap(p.name)!
   const desc = swap(p.description)
-  if (desc !== p.description) {
+  if (name !== p.name || desc !== p.description) {
     stats.fields++
-    doOps.push({ op: 'putProject', name: p.name, description: desc })
+    doOps.push({ op: 'putProject', name, description: desc })
     undo.unshift({ op: 'putProject', name: p.name, description: p.description })
   }
   if (!doOps.length) return null

@@ -20,7 +20,7 @@ import { tr } from '../i18n.ts'
 import type { Code, Coding, FileRef, GroupSet, Link, Note, Project, Selection, Source, User, Variable } from '../qdpx/model.ts'
 import { newId } from './commands.ts'
 import { PROJECT, type Command, type Op } from './ops.ts'
-import { remapStudyNote, studyAsPlainNote, studyOf } from './study.ts'
+import { joinFinding, methodAsSection, remapStudyNote, studyAsPlainNote, studyData, studyOf } from './study.ts'
 
 export interface MergeOptions {
   /** Name of the coder for what the file brings without an author (e.g. what was coded in this same app). */
@@ -332,11 +332,26 @@ export function planMerge(p: Project, other: Project, opts: MergeOptions, fileNa
     const nid = taken(n.id) ? newId() : n.id
     map.set(n.id, nid)
   }
+  for (const n of Object.values(other.notes)) {
+    const mine = p.notes[n.id]
+    if (!mine) continue
+    if (studyData(mine) && mine.name.trim() !== n.name.trim())
+      s.conflictos.push(tr(`“${mine.name}” says “${n.name}” in the other file: this project's is kept.`, `«${mine.name}» dice «${n.name}» en el otro archivo: se mantiene el de este proyecto.`))
+    const { note, add, differs } = joinFinding(mine, n, (id) => map.get(id))
+    if (differs)
+      s.conflictos.push(tr(`In “${mine.name}”, a phrase supports it in one file and does not fit in the other: this project's choice is kept.`, `En «${mine.name}», una frase lo sostiene en un archivo y no calza en el otro: se mantiene lo de este proyecto.`))
+    if (add.length) put({ op: 'putNote', note }, { op: 'putNote', note: mine })
+    for (const t of add) put({ op: 'putMemoLink', noteId: n.id, targetId: t }, { op: 'delMemoLink', noteId: n.id, targetId: t })
+  }
   const hasStudy = !!studyOf(p)
+  const hasMethod = Object.values(p.notes).some((n) => {
+    const d = studyData(n)
+    return d?.kind === 'section' && d.role
+  })
   for (const n of Object.values(other.notes)) {
     if (p.notes[n.id]) continue
     const nid = map.get(n.id)!
-    const moved = remapStudyNote(hasStudy ? studyAsPlainNote(n) : n, (id) => map.get(id))
+    const moved = remapStudyNote(studyData(n)?.kind === 'study' ? (hasStudy ? studyAsPlainNote(n) : n) : hasMethod ? methodAsSection(n) : n, (id) => map.get(id))
     const nn: Note = { ...moved, id: nid, targetIds: [], createdBy: mapUser(n.createdBy) }
     put({ op: 'putNote', note: nn }, { op: 'delNote', id: nid })
     s.memos.nuevos++

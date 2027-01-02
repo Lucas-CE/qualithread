@@ -5,6 +5,7 @@
 import { locale, tr } from '../i18n.ts'
 import type { Project } from '../qdpx/model.ts'
 import { beliefOf, chapterOf, docLabel, findingsOf, METHOD, peopleOf, splitSources, studyOf, type Finding, type Part, type Placed } from '../store/study.ts'
+import { applyChanges, type TextChange } from '../qdpx/textEdit.ts'
 import type { Block, Run } from './office.ts'
 import { onePerPassage } from './passages.ts'
 import { quoteText, quoteWhere } from './query.ts'
@@ -28,6 +29,9 @@ export function parseText(text: string): Paragraph[] {
     })
 }
 
+/** Invisible, between two pieces whose marks would touch (*a* and ***b***) and be read as one. */
+const GAP = '\u200b'
+
 function parseInline(s: string): Inline[] {
   const out: Inline[] = []
   let b = false
@@ -41,7 +45,8 @@ function parseInline(s: string): Inline[] {
     const rest = s.slice(k, k + 400)
     const fact = s[k] === '{' ? /^\{\{([\w:.-]{1,80})\}\}/.exec(rest) : null
     const end = s.startsWith('[^', k) ? closing(s, k + 2) : -1
-    if (s[k] === '\\' && /[\\*[{#>]/.test(s[k + 1] ?? '')) {
+    if (s[k] === GAP) k++
+    else if (s[k] === '\\' && /[\\*[{#>]/.test(s[k + 1] ?? '')) {
       buf += s[k + 1]
       k += 2
     } else if (fact) {
@@ -73,7 +78,7 @@ function closing(s: string, from: number): number {
   return -1
 }
 
-const escapeText = (s: string) => s.replace(/\\(?=[\\*[{#>])|\*|\[(?=\^)|\{(?=\{)/g, '\\$&')
+const escapeText = (s: string) => s.replaceAll(GAP, '').replace(/\\(?=[\\*[{#>]|$)|\*|\[(?=\^)|\{(?=\{)/g, '\\$&')
 
 export function writeText(paragraphs: Paragraph[]): string {
   return paragraphs
@@ -87,13 +92,43 @@ export function writeText(paragraphs: Paragraph[]): string {
           const mark = `${x.b ? '**' : ''}${x.i ? '*' : ''}`
           return core && mark ? `${before}${mark}${escapeText(core)}${[...mark].reverse().join('')}${after}` : escapeText(x.text)
         })
-        .join('')
+        .reduce((a, x, k) => a + (a.endsWith('*') && x.startsWith('*') && p.inline[k - 1].t === 'text' ? GAP : '') + x, '')
         .replace(/\n\s*\n+/g, '\n')
         .trim()
       return body && PREFIX[p.kind] + (p.kind === 'p' ? body.replace(/^(?=## |> )/, '\\') : body)
     })
     .filter(Boolean)
     .join('\n\n')
+}
+
+/** Replaces pieces of a written text by what is read (a name half in bold is still that name), keeping the format. */
+export function replaceWritten(text: string, changesIn: (visible: string) => TextChange[]): string {
+  let touched = false
+  const plain = (s: string) => {
+    const changes = changesIn(s)
+    touched ||= changes.length > 0
+    return applyChanges(s, changes)
+  }
+  const paragraphs = parseText(text).map((p): Paragraph => {
+    // Footnotes do not separate what is read before and after them; a figure does.
+    const visible = p.inline.map((x) => (x.t === 'text' ? x.text : x.t === 'fact' ? '\n' : '')).join('')
+    const changes = changesIn(visible)
+    touched ||= changes.length > 0
+    let at = 0
+    const inline = p.inline.map((x): Inline => {
+      if (x.t === 'note') return { t: 'note', text: plain(x.text) }
+      const from = at
+      at += x.t === 'text' ? x.text.length : 1
+      if (x.t === 'fact') return x
+      // The replacement goes where the name starts; what is left of the name in the next pieces is removed.
+      const own = changes
+        .filter((c) => c.start < at && c.end > from)
+        .map((c) => ({ start: Math.max(c.start, from) - from, end: Math.min(c.end, at) - from, insert: c.start >= from ? c.insert : '' }))
+      return { ...x, text: applyChanges(x.text, own) }
+    })
+    return { ...p, inline }
+  })
+  return touched ? writeText(paragraphs) : text
 }
 
 /** The same phrases at the same place after the text was edited somewhere else, paragraph by paragraph. */

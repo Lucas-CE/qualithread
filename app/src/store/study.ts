@@ -9,7 +9,7 @@
 
 import { tr } from '../i18n.ts'
 import type { Note, Project, Source } from '../qdpx/model.ts'
-import { cmdCreateMemo, cmdDeleteMemo, combine, type Ctx } from './commands.ts'
+import { cmdCreateMemo, cmdDeleteMemo, combine, relink, type Ctx } from './commands.ts'
 import { PROJECT, type Command, type Op } from './ops.ts'
 
 const MARK = 'qualithread:'
@@ -140,11 +140,20 @@ export interface Item<K extends StudyNoteData['kind']> {
   data: Of<K>
 }
 function items<K extends StudyNoteData['kind']>(p: Project, kind: K): Item<K>[] {
-  return Object.values(p.notes).flatMap((note) => {
-    const data = studyData(note)
-    return data?.kind === kind ? [{ note, data: data as Of<K> }] : []
-  })
+  let all = byProject.get(p)
+  if (!all) {
+    all = Object.values(p.notes).flatMap((note) => {
+      const data = studyData(note)
+      return data ? [{ note, data } as Item<StudyNoteData['kind']>] : []
+    })
+    // By date, and not as they are stored: one that comes back with undo is stored last.
+    all.sort((a, b) => ((a.note.created ?? '') < (b.note.created ?? '') ? -1 : (a.note.created ?? '') > (b.note.created ?? '') ? 1 : 0))
+    byProject.set(p, all)
+  }
+  return all.filter((x) => x.data.kind === kind) as unknown as Item<K>[]
 }
+/** A project does not change: each edit makes a new one. */
+const byProject = new WeakMap<Project, Item<StudyNoteData['kind']>[]>()
 
 export const studyOf = (p: Project): Item<'study'> | undefined => items(p, 'study')[0]
 export const questionOf = (p: Project): string => studyOf(p)?.data.versions.at(-1)?.text ?? ''
@@ -169,7 +178,7 @@ export interface Finding {
 }
 
 function toFinding(p: Project, { note, data }: Item<'finding'>): Finding {
-  const linked = note.targetIds.filter((id) => p.selections[id])
+  const linked = note.targetIds.filter((id) => Object.hasOwn(p.selections, id))
   const contrary = new Set(data.against)
   return {
     id: note.id,
@@ -197,9 +206,11 @@ export type Part = { id: string; kind: 'method'; note?: Note } | { id: string; k
 export function chapterOf(p: Project): Part[] {
   const parts = new Map<string, Part>()
   const sections = items(p, 'section')
-  parts.set(METHOD, { id: METHOD, kind: 'method', note: sections.find((s) => s.data.role)?.note })
+  const method = sections.find((s) => s.data.role)?.note
+  parts.set(METHOD, { id: METHOD, kind: 'method', note: method })
   for (const f of items(p, 'finding')) parts.set(f.note.id, { id: f.note.id, kind: 'finding', finding: toFinding(p, f) })
-  for (const { note, data } of sections) if (!data.role) parts.set(note.id, { id: note.id, kind: 'section', note })
+  // A second “How I did the analysis” (from another coder) is one more part: nothing written stays hidden.
+  for (const { note } of sections) if (note !== method) parts.set(note.id, { id: note.id, kind: 'section', note })
   const saved = [...new Set(studyOf(p)?.data.order ?? [])].filter((id) => parts.has(id))
   const rest = [...parts.keys()].filter((id) => !saved.includes(id))
   return [...rest.filter((id) => id === METHOD), ...saved, ...rest.filter((id) => id !== METHOD)].map((id) => parts.get(id)!)
@@ -358,7 +369,7 @@ export function cmdSetStance(p: Project, id: string, quoteIds: string[], stance:
   return {
     label,
     do: [...(edit?.do ?? []), ...links.map((l): Op => ({ op: out ? 'delMemoLink' : 'putMemoLink', ...l }))],
-    undo: [...links.map((l): Op => ({ op: out ? 'putMemoLink' : 'delMemoLink', ...l })), ...(edit?.undo ?? [])],
+    undo: [...[...links].reverse().flatMap((l): Op[] => (out ? relink(note, l.targetId) : [{ op: 'delMemoLink', ...l }])), ...(edit?.undo ?? [])],
   }
 }
 
@@ -400,9 +411,11 @@ export function remapStudyNote(note: Note, map: (id: string) => string | undefin
   const ids = (list: string[]) => list.map(map).filter((x): x is string => !!x)
   const keys = <T>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).flatMap(([k, v]) => (map(k) ? [[map(k)!, v]] : [])))
   if (d?.kind === 'study') return { ...note, description: describe({ ...d, order: d.order.flatMap((x) => (x === METHOD ? [x] : ids([x]))), roles: keys(d.roles) }) }
+  const text = note.text.replace(/\{\{before:([^{}]+)\}\}/g, (all, id: string) => (map(id) ? `{{before:${map(id)}}}` : all))
+  if (d?.kind === 'section') return { ...note, text }
   if (d?.kind !== 'finding') return note
   const placed = d.placed.flatMap((x) => (map(x.q) ? [{ ...x, q: map(x.q)! }] : []))
-  return { ...note, description: describe({ ...d, questionId: d.questionId && map(d.questionId), against: ids(d.against), placed, reasons: keys(d.reasons) }) }
+  return { ...note, text, description: describe({ ...d, questionId: d.questionId && map(d.questionId), against: ids(d.against), placed, reasons: keys(d.reasons) }) }
 }
 
 /** Another project's question, as an ordinary memo: each project has only one. */
@@ -411,6 +424,26 @@ export function studyAsPlainNote(note: Note): Note {
   if (d?.kind !== 'study') return note
   const lines = [...d.versions.map((v) => `${v.text} (${v.at.slice(0, 10)})${v.why ? ` — ${v.why}` : ''}`), ...(note.text ? [tr(`Before reading: ${note.text}`, `Antes de leer: ${note.text}`)] : [])]
   return { ...note, name: tr('Question of the other project', 'Pregunta del otro proyecto'), text: lines.join('\n'), description: undefined }
+}
+
+/** A second “How I did the analysis” comes in as one more part of the chapter. */
+export const methodAsSection = (note: Note): Note => {
+  const d = studyData(note)
+  return d?.kind === 'section' && d.role ? withStudyData(note, { kind: 'section' }) : note
+}
+
+/** Adds to a finding of both the phrases that only the other copy has; `differs` when the same phrase was used the other way. */
+export function joinFinding(mine: Note, theirs: Note, map: (id: string) => string | undefined): { note: Note; add: string[]; differs: boolean } {
+  const a = studyData(mine)
+  const b = studyData(theirs)
+  if (a?.kind !== 'finding' || b?.kind !== 'finding') return { note: mine, add: [], differs: false }
+  const contrary = new Set(b.against.map(map))
+  const linked = theirs.targetIds.map(map).filter((x): x is string => !!x)
+  const add = linked.filter((x) => !mine.targetIds.includes(x))
+  const against = add.filter((x) => contrary.has(x))
+  const differs = linked.some((x) => mine.targetIds.includes(x) && contrary.has(x) !== a.against.includes(x))
+  const note = add.length ? withStudyData(mine, { ...a, against: [...new Set([...a.against, ...against])], reviewed: undefined }) : mine
+  return { note, add, differs }
 }
 
 /** Applies `swap` to what the person wrote inside the data (to replace names by pseudonyms) without breaking the JSON. */
@@ -459,9 +492,14 @@ export function isInterview(p: Project, s: Source): boolean {
   return s.kind !== 'pdf' || askingSpeakers(s).size > 0
 }
 
+const split = new WeakMap<Project, { interviews: Source[]; others: Source[] }>()
 export function splitSources(p: Project): { interviews: Source[]; others: Source[] } {
+  const known = split.get(p)
+  if (known) return known
   const all = p.sourceOrder.map((id) => p.sources[id]).filter(Boolean)
-  return { interviews: all.filter((s) => isInterview(p, s)), others: all.filter((s) => !isInterview(p, s)) }
+  const out = { interviews: all.filter((s) => isInterview(p, s)), others: all.filter((s) => !isInterview(p, s)) }
+  split.set(p, out)
+  return out
 }
 
 /** Short name of each interviewee (“Rosa”), or the whole label if two of them share it. */

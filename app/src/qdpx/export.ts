@@ -9,6 +9,7 @@
 // - Ids that are not GUIDs (the importer's synthetic ones) become stable GUIDs.
 // - Codings of the whole document go as a direct <Coding> under the document.
 
+import { remapStudyNote } from '../store/study.ts'
 import JSZip from 'jszip'
 import { countsOf, importRefiQda } from './import.ts'
 import { NUMBERS_MARK } from './numbersXml.ts'
@@ -494,7 +495,9 @@ export async function exportQdpx(p: Project, archive: Archive): Promise<ExportRe
     for (const n of notes) writeNote(n)
     x.close('Notes')
   }
-  function writeNote(n: Note) {
+  function writeNote(note: Note) {
+    // The ids inside the findings change together with the ones outside.
+    const n = remapStudyNote(note, g)
     x.node('Note', { guid: g(n.id), name: n.name || 'Memo', ...meta(n) }, () => {
       x.text('Description', n.description)
       x.text('PlainTextContent', n.text.replace(/\r\n?/g, '\n'))
