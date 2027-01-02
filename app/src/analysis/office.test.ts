@@ -91,6 +91,24 @@ describe('Office files', () => {
     expect(doc.match(/<w:tc>/g)).toHaveLength(4) // the short row is filled in
     expect(x['word/styles.xml']).toContain('w:styleId="Heading1"')
   })
+
+  it('Word: a quote stays on the same page as the line that says who said it', async () => {
+    const bytes = await docx(
+      [
+        { t: 'p', text: 'before' },
+        { t: 'quote', text: 'in a chapter' },
+        { t: 'source', text: 'Ana' },
+        { t: 'meta', text: 'Quote 1:1' },
+        { t: 'quote', text: 'in a report' },
+        { t: 'meta', text: 'a date' },
+        { t: 'p', text: 'after' },
+      ],
+      'Report',
+    )
+    const doc = (await parts(bytes))['word/document.xml']
+    const kept = [...doc.matchAll(/<w:p>(.*?)<\/w:p>/g)].filter((m) => m[1].includes('<w:keepNext/>')).map((m) => m[1].replace(/<[^>]+>/g, ''))
+    expect(kept).toEqual(['in a chapter', 'Quote 1:1'])
+  })
 })
 
 describe('reports', () => {

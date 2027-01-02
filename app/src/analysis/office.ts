@@ -160,6 +160,11 @@ function footnotesXml(notes: string[]): string {
 
 const RICH_STYLE = { h2: 'Heading2', p: 'Normal', quote: 'Quote' } as const
 
+/** A quote and the line that says who said it never end up on different pages: the line goes below it in a chapter and above it in a report. */
+function staysWithNext(b: Block, next?: Block): boolean {
+  return (b.t === 'quote' && next?.t === 'source') || (b.t === 'meta' && next?.t === 'quote')
+}
+
 function blockXml(b: Block, notes: string[]): string {
   if ('runs' in b) return richPara(RICH_STYLE[b.t], b.runs, notes)
   switch (b.t) {
@@ -209,7 +214,7 @@ const STYLES = `${XML}<w:styles xmlns:w="http://schemas.openxmlformats.org/wordp
 
 export async function docx(blocks: Block[], title = tr('Report', 'Informe')): Promise<Uint8Array> {
   const notes: string[] = []
-  const body = blocks.map((b) => blockXml(b, notes)).join('')
+  const body = blocks.map((b, i) => (staysWithNext(b, blocks[i + 1]) ? blockXml(b, notes).replace('</w:pPr>', '<w:keepNext/></w:pPr>') : blockXml(b, notes))).join('')
   const overrides = notes.length ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ''
   const rels = notes.length ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>' : ''
   return zip({
