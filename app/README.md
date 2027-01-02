@@ -1,10 +1,9 @@
 # Qualithread
 
-An alternative to ATLAS.ti for coding interviews, PDFs and images, writing memos and comparing codes across documents.
-You can **start a project from scratch** or **bring one from ATLAS.ti** (or NVivo, MAXQDA) in **REFI-QDA (.qdpx)**
-format: it checks that nothing was lost, **saves** it in the browser, lets you **keep coding on top of it**,
-**analyze** it (quote search, tables, co-occurrence), produce **reports in Word and Excel** and **export it back** to
-the same standard. Everything runs on the computer: nothing is uploaded to any server.
+A browser app to go from interviews to findings: **Question → Read → Findings → Write**. You can **start from a
+question** or **bring a project** from ATLAS.ti, NVivo or MAXQDA in **REFI-QDA (.qdpx)**: it checks that nothing was
+lost, **saves** it in the browser, and **exports it back** to the same standard. Everything runs on the computer:
+nothing is uploaded to any server.
 
 ## Usage
 
@@ -29,6 +28,10 @@ What is already in a project (names, quotes, relations) is never translated. The
 
 ## What it does
 
+- **The study** (`src/store/study.ts`, `src/ui/study/`): the question and its earlier versions, smaller questions, the
+  findings with the phrases that support them or do not fit, and the chapter. Each one is a memo linked to its quotes,
+  with the extra data as JSON at the end of its description (`qualithread:{…}`), so it survives a `.qdpx`. The text of a
+  finding is the same in Findings and in Write, and it goes out as Word (`src/analysis/chapter.ts`).
 - **Home**: "Projects", **"New project"** (named, empty) or **bring in a .qdpx**. Each project opens on its **cover
   page**: editable name and description, figures (a click leads to each section), next steps for a new project, the
   most used codes and, if it was imported, the import report (collapsible).
